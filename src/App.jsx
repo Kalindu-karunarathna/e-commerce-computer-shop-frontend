@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import env from "./config/env";
 import ConfigError from "./components/ConfigError";
+import ErrorBoundary from "./components/ErrorBoundary";
 import MainLayout from "./components/MainLayout";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
@@ -82,13 +83,15 @@ function App() {
   );
 
   if (!env.GOOGLE_CLIENT_ID) {
-    return appContent;
+    return <ErrorBoundary>{appContent}</ErrorBoundary>;
   }
 
   return (
-    <GoogleOAuthProvider clientId={env.GOOGLE_CLIENT_ID}>
-      {appContent}
-    </GoogleOAuthProvider>
+    <ErrorBoundary>
+      <GoogleOAuthProvider clientId={env.GOOGLE_CLIENT_ID}>
+        {appContent}
+      </GoogleOAuthProvider>
+    </ErrorBoundary>
   );
 }
 

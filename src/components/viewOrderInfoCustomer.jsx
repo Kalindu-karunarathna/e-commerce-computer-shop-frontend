@@ -1,22 +1,9 @@
 import { useState } from "react";
+import { getOrderStatusMeta } from "../constants/orderStatus";
 
 export default function CustomerOrderInfo({ order }) {
   const [open, setOpen] = useState(false);
-
-  const getStatusColor = (status) => {
-    switch (status.toLowerCase()) {
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "shipped":
-        return "bg-blue-100 text-blue-800";
-      case "delivered":
-        return "bg-green-100 text-green-800";
-      case "cancelled":
-        return "bg-red-100 text-red-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
+  const statusMeta = getOrderStatusMeta(order.status);
 
   return (
     <>
@@ -52,8 +39,8 @@ export default function CustomerOrderInfo({ order }) {
 
               <div>
                 <span className="font-medium">Status: </span>
-                <span className={`px-3 py-1 text-xs rounded-full font-semibold ${getStatusColor(order.status)}`}>
-                  {order.status}
+                <span className={`px-3 py-1 text-xs rounded-full font-semibold ${statusMeta.badgeClass}`}>
+                  {statusMeta.label}
                 </span>
               </div>
 
