@@ -6,8 +6,8 @@ import AdminUpdateProduct from './admin/adminUpdateProduct';
 import AdminOrdersPage from './admin/adminOrdersPage';
 import { useEffect,useState } from 'react';
 import Loader from '../components/loader';
-import axios from "axios";
-import env from '../config/env';
+import { getMe } from '../api/users';
+import { getToken } from '../utils/authStorage';
 import AdminUsersPage from './admin/adminUsersPage';
 
 
@@ -17,18 +17,14 @@ export default function AdminPage(){
     const navigate = useNavigate();
 
     useEffect(()=>{
-        const token= localStorage.getItem("token");
+        const token = getToken();
         if(token==null){
             navigate("/");
             return;
         }
-        axios.get(env.BACKEND_URL+"/users/",{
-            headers:{
-                Authorization:`Bearer ${token}`
-            }
-        }).then((response)=>{
-            if(response.data.role=="admin"){
-                setUser(response.data);
+        getMe().then((data)=>{
+            if(data.role=="admin"){
+                setUser(data);
             }
             else{
                 navigate("/")

@@ -1,12 +1,13 @@
-import axios from "axios";
-import env from "../config/env";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate, useParams } from "react-router-dom"
 import Loader from "../components/loader";
 import ImageSlider from "../components/imageSlider";
 import { CgChevronRight } from "react-icons/cg";
-import { addToCart, getCart } from "../utils/cart";
+import { addToCart } from "../utils/cart";
+import { get as getProduct } from "../api/products";
+import { getErrorMessage } from "../api/errors";
+import { getToken } from "../utils/authStorage";
 
 export default function ProductOverview(){
 
@@ -18,22 +19,23 @@ export default function ProductOverview(){
     useEffect(
         ()=>{
             if(status=="loading"){
-                axios.get(env.BACKEND_URL+"/products/"+params.productId).then(
-                    (response)=>{
-                        setproduct(response.data);
+                getProduct(params.productId).then(
+                    (data)=>{
+                        setproduct(data);
                         setstatus("success");
-            }).catch(
-                (error)=>{
-                    toast.error("product not found");
-                    setstatus("error");
-                }
-            )
+                    }
+                ).catch(
+                    (error)=>{
+                        toast.error(getErrorMessage(error, "Product not found"));
+                        setstatus("error");
+                    }
+                )
             }
-        },[params.productId]
+        },[params.productId, status]
     )
 
     const handleAddToCart = () => {
-    const token = localStorage.getItem("token");
+    const token = getToken();
     if (!token) {
         toast.error(`Please login to add ${product.name} to cart`);
         navigate("/login");
@@ -45,7 +47,7 @@ export default function ProductOverview(){
 
 
     const handleBuyNow = () => {
-    const token = localStorage.getItem("token");
+    const token = getToken();
     if (!token) {
         toast.error(`Please login to buy ${product.name}`);
         navigate("/login");

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
-import env from "../config/env";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
+import { register as registerApi } from "../api/auth";
+import { getErrorMessage } from "../api/errors";
 
 
 export default function RegisterPage(){
@@ -17,10 +17,6 @@ export default function RegisterPage(){
     const navigate = useNavigate()
 
     async function register(){
-        console.log("register button clicked")
-        console.log("email : ",email)
-        console.log("password : ",password)
-
         if(firstName.trim()==""){
             toast.error("first name is required");
             return;
@@ -50,28 +46,19 @@ export default function RegisterPage(){
 
 
         try{
-           await axios.post(env.BACKEND_URL+"/users/",{
-                    email : email.trim(),
-                    password : password.trim(),
-                    firstName:firstName.trim(),
-                    lastName:lastName.trim()
-                });
-               
-               
+            await registerApi({
+                email: email.trim(),
+                password,
+                firstName: firstName.trim(),
+                lastName: lastName.trim()
+            });
 
-                toast.success("Registration successful! welcome..")
-
-                setIsLoading(false);
-
-                navigate("/login");
-
-                setIsLoading(false);
-
+            toast.success("Registration successful! welcome..")
+            navigate("/login");
         }catch(err){
-            console.log("error during login : ")
-            console.log(err);
-           toast.error("Registration failed! please check your data and try again.")
-           setIsLoading(false);
+            toast.error(getErrorMessage(err, "Registration failed! please check your data and try again."));
+        }finally{
+            setIsLoading(false);
         }
     }
 

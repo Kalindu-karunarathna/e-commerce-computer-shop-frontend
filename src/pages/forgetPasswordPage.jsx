@@ -1,9 +1,9 @@
-import axios from "axios";
-import env from "../config/env";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
 import { useNavigate } from "react-router-dom";
+import { sendOtp as sendOtpApi, validateOtp as validateOtpApi } from "../api/auth";
+import { getErrorMessage } from "../api/errors";
 
 export default function ForgetPassword() {
     const [otpSent, setOtpSent] = useState(false);
@@ -27,20 +27,15 @@ export default function ForgetPassword() {
 
         setLoading(true);
         try {
-            await axios.post(
-                env.BACKEND_URL + "/users/validate-otp",
-                {
-                    otp: otp.trim(),
-                    newPassword,
-                    email: email.trim(),
-                }
-            );
+            await validateOtpApi({
+                otp: otp.trim(),
+                newPassword,
+                email: email.trim(),
+            });
             toast.success("Password reset successful!");
             navigate("/login");
         } catch (err) {
-            console.log(err);
-            const message = err.response?.data?.message || "Error resetting password.. try again!";
-            toast.error(message);
+            toast.error(getErrorMessage(err, "Error resetting password.. try again!"));
         } finally {
             setLoading(false);
         }
@@ -49,25 +44,18 @@ export default function ForgetPassword() {
     async function sendOtp() {
 
         if (!email.trim()) {
-        toast.error("Please enter your email");
-        return;
-                }
+            toast.error("Please enter your email");
+            return;
+        }
 
         setLoading(true);        
 
         try {
-            await axios.post(
-                env.BACKEND_URL + "/users/send-otp",
-                {
-                    email:  email.trim() , 
-                }
-            );
-            toast.success("OTP is sent to your email");
+            await sendOtpApi(email.trim());
+            toast.success("If this email is registered, an OTP was sent.");
             setOtpSent(true);
         } catch (err) {
-            console.log(err);
-            const message = err.response?.data?.message || "Error sending OTP.. try again!";
-            toast.error(message);
+            toast.error(getErrorMessage(err, "Error sending OTP.. try again!"));
         } finally {
             setLoading(false);
         }

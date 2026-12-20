@@ -1,7 +1,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import axios from "axios";
-import env from "../config/env";
+import { remove as removeProduct } from "../api/products";
+import { getErrorMessage } from "../api/errors";
 
 export default function ProductDeleteButton(props){
 
@@ -11,20 +11,18 @@ export default function ProductDeleteButton(props){
     const [isDeleting,setisDeleting] = useState(false)
 
     async function handleDelete(){
-        /* setisMessageOpen(true); */
         setisDeleting(true);
-       
 
-        const token = localStorage.getItem("token");
-        axios.delete(env.BACKEND_URL+"/products/"+productID,{
-            headers:{Authorization : "Bearer "+token}
-        }).then(()=>{toast.success(`Product ${productID} deleted successfully`);
-                    reload(); 
-                    setisMessageOpen(false)   }
-                    ).catch((err) => {toast.error("Failed to delete product");
-                                      console.log(err);
-                                                        }
-                                                            );
+        try {
+            await removeProduct(productID);
+            toast.success(`Product ${productID} deleted successfully`);
+            reload();
+            setisMessageOpen(false);
+        } catch (err) {
+            toast.error(getErrorMessage(err, "Failed to delete product"));
+        } finally {
+            setisDeleting(false);
+        }
     }
     return(
         <>

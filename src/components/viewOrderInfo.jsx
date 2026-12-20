@@ -1,7 +1,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import axios from "axios";
-import env from "../config/env";
+import { updateStatus } from "../api/orders";
+import { getErrorMessage } from "../api/errors";
 
 export default function OrdersInfo({ order }) {
 
@@ -124,20 +124,14 @@ export default function OrdersInfo({ order }) {
                 <button
                     onClick={
                         ()=>{
-                            const token = localStorage.getItem("token");
-
-                            axios.put(env.BACKEND_URL+`/orders/${order.orderId}`,{
-                                status:status,
-                                notes:notes
-                            },{
-                                headers:{
-                                Authorization: "Bearer " + token}
-                            }).then((response)=>{
+                            updateStatus(order.orderId, {
+                                status: status,
+                                notes: notes
+                            }).then(()=>{
                                 toast.success("Order updated successfully!");
                                 setOpen(false);
-                            }).catch(()=>{
-                                toast.error("failed to update order. Please try again!");
-
+                            }).catch((err)=>{
+                                toast.error(getErrorMessage(err, "Failed to update order. Please try again!"));
                             })
                         }
                     }

@@ -1,9 +1,7 @@
-import {Link} from "react-router-dom"
-import { HiPlus } from "react-icons/hi";
 import { useEffect, useState } from "react";
-import axios from "axios";
-import env from "../../config/env";
 import toast from "react-hot-toast";
+import { list as listOrders } from "../../api/orders";
+import { getErrorMessage } from "../../api/errors";
 import Loader from "../../components/loader";
 import OrdersInfo from "../../components/viewOrderInfo";
 
@@ -15,18 +13,15 @@ export default function AdminOrdersPage(){
 
     useEffect(()=>{
         if(!loaded){
-
-            const token = localStorage.getItem("token")
-
-            axios.get(env.BACKEND_URL+"/orders",{
-                headers:{
-                Authorization: "Bearer " + token
-            }
-            })
-            .then((response)=>{
-            setOrders(response.data);
-            setloaded(true);
-        });
+            listOrders()
+                .then((data)=>{
+                    setOrders(data);
+                    setloaded(true);
+                })
+                .catch((err)=>{
+                    toast.error(getErrorMessage(err, "Failed to load orders"));
+                    setloaded(true);
+                });
         }   
     },[loaded]);
 

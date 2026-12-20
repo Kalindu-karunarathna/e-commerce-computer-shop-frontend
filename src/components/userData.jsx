@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
-import env from "../config/env";
+import { getMe } from "../api/users";
+import { clearToken, getToken } from "../utils/authStorage";
 
 export default function UserData() {
   const [user, setUser] = useState(null);
@@ -11,17 +11,12 @@ export default function UserData() {
 
   // Fetch user data
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = getToken();
 
     if (token != null) {
-      axios
-        .get(env.BACKEND_URL + "/users/", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-        .then((response) => {
-          setUser(response.data);
+      getMe()
+        .then((data) => {
+          setUser(data);
         })
         .catch(() => {
           setUser(null);
@@ -42,7 +37,7 @@ export default function UserData() {
 
   // Logout function
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    clearToken();
     navigate("/login");
   };
 

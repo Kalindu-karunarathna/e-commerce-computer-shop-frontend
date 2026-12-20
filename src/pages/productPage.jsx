@@ -1,9 +1,10 @@
-import axios from "axios";
-import env from "../config/env";
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { FiSearch } from "react-icons/fi"; // 🔍 modern search icon
 import Loader from "../components/loader";
 import ProductCard from "../components/product-card";
+import { list as listProducts, search as searchProducts } from "../api/products";
+import { getErrorMessage } from "../api/errors";
 
 export default function ProductPage() {
   const [products, setProducts] = useState([]);
@@ -11,51 +12,44 @@ export default function ProductPage() {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
 
+  // 🔥 Debounced Search & Initial Load
   useEffect(() => {
-    fetchProducts();
-  }, []);
+    const controller = new AbortController();
+    const delay = query.trim() === "" && !loaded ? 0 : 400;
 
-  const fetchProducts = async () => {
-    try {
-      setLoaded(false);
-      const response = await axios.get(
-        env.BACKEND_URL + "/products"
-      );
-      setProducts(response.data);
-      setLoaded(true);
-    } catch (err) {
-      console.error(err);
-      setLoaded(true);
-    }
-  };
-
-  // 🔥 Debounced Search
-  useEffect(() => {
     const delayDebounce = setTimeout(async () => {
       try {
-        setSearching(true);
-
-        if (query.trim() === "") {
-          const response = await axios.get(
-            env.BACKEND_URL + "/products"
-          );
-          setProducts(response.data);
-        } else {
-          const response = await axios.get(
-            env.BACKEND_URL + `/products/search/${query}`
-          );
-          setProducts(response.data || []);
+        if (loaded) {
+          setSearching(true);
         }
 
+        if (query.trim() === "") {
+          const data = await listProducts({ signal: controller.signal });
+          setProducts(data || []);
+        } else {
+          const data = await searchProducts(query.trim(), {
+            signal: controller.signal,
+          });
+          setProducts(data || []);
+        }
+
+        setLoaded(true);
         setSearching(false);
       } catch (err) {
-        console.error(err);
+        if (err.code === "ERR_CANCELED" || err.name === "CanceledError") {
+          return;
+        }
+        toast.error(getErrorMessage(err, "Failed to load products"));
+        setLoaded(true);
         setSearching(false);
       }
-    }, 400);
+    }, delay);
 
-    return () => clearTimeout(delayDebounce);
-  }, [query]);
+    return () => {
+      clearTimeout(delayDebounce);
+      controller.abort();
+    };
+  }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="w-full min-h-[calc(100vh-100px)] p-4 sm:p-6 lg:p-8">

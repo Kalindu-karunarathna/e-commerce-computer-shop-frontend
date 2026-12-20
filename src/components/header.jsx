@@ -2,18 +2,17 @@ import { BiShoppingBag } from 'react-icons/bi'
 import { Link } from 'react-router-dom'
 import UserData from './userData'
 import { useState, useEffect } from 'react'
-import axios from 'axios'
-import env from '../config/env'
+import { getMe } from '../api/users'
+import { getToken } from '../utils/authStorage'
 
 export default function Header() {
   const [user, setUser] = useState(null)
 
   useEffect(() => {
-    const token = localStorage.getItem('token')
+    const token = getToken()
     if (token) {
-      axios.get(env.BACKEND_URL + "/users/", {
-        headers: { Authorization: `Bearer ${token}` }
-      }).then(res => setUser(res.data))
+      getMe()
+        .then((data) => setUser(data))
         .catch(() => setUser(null))
     }
   }, [])

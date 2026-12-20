@@ -1,31 +1,27 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
 import { FcGoogle } from "react-icons/fc";
 import { useGoogleLogin } from '@react-oauth/google';
 import env from "../config/env";
+import { login as loginApi, googleLogin as googleLoginApi } from "../api/auth";
+import { getErrorMessage } from "../api/errors";
+import { setToken } from "../utils/authStorage";
 
 function GoogleLoginButton({ onLoadingChange, onSuccessNavigate }) {
     const googleLogin = useGoogleLogin({
         onSuccess: (tokenResponse) => {
             onLoadingChange(true);
 
-            axios.post(env.BACKEND_URL + "/users/google-login", {
-                token: tokenResponse.access_token,
-            })
-            .then((res) => {
-                localStorage.setItem("token", res.data.token);
+            googleLoginApi(tokenResponse.access_token)
+            .then((data) => {
+                setToken(data.token);
                 toast.success("Google login successful!");
-                onSuccessNavigate(res.data.role);
+                onSuccessNavigate(data.role);
             })
             .catch((err) => {
-                if (err.response?.data?.message) {
-                    toast.error(err.response.data.message);
-                } else {
-                    toast.error("Google Login failed! Please try again.");
-                }
+                toast.error(getErrorMessage(err, "Google Login failed! Please try again."));
             })
             .finally(() => {
                 onLoadingChange(false);
@@ -67,24 +63,19 @@ export default function LoginPage(){
         setIsLoading(true)
 
         try{
-            const res = await axios.post(env.BACKEND_URL+"/users/login",{
-                    email : email,
-                    password : password,
-                });
+            const data = await loginApi({
+                email: email.trim(),
+                password,
+            });
 
-                localStorage.setItem("token",res.data.token);
+            setToken(data.token);
 
-                toast.success("login successful! welcome..")
+            toast.success("login successful! welcome..")
 
-                handlePostLoginNavigate(res.data.role);
+            handlePostLoginNavigate(data.role);
 
         }catch(err){
-            if (err.response?.data?.message) {
-                toast.error(err.response.data.message)
-            } else {
-                toast.error("Login failed! Please try again.")
-            }
-            
+            toast.error(getErrorMessage(err, "Login failed! Please try again."));
         }finally{
             setIsLoading(false)
         }

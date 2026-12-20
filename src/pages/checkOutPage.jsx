@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import axios from "axios";
-import env from "../config/env";
+import { create as createOrder } from "../api/orders";
+import { getErrorMessage } from "../api/errors";
+import { getToken } from "../utils/authStorage";
 
 export default function CheckoutPage(){
     const location = useLocation();
@@ -33,7 +34,7 @@ export default function CheckoutPage(){
             return;
         }
 
-        const token = localStorage.getItem("token");
+        const token = getToken();
 
         if(token==null){
             toast.error("you must be logged in to place an order!")
@@ -50,19 +51,16 @@ export default function CheckoutPage(){
                 })
         });
 
-        axios.post(env.BACKEND_URL+"/orders",{
+        createOrder({
             name:name,
             phone:phone,
             address:address,
             items:orderItems
-        },{
-            headers:{"Authorization":`Bearer ${token}`}
         }).then(()=>{
             toast.success("order placed successfully");
             navigate("/orders");
         }).catch((error)=>{
-            toast.error("error placing order");
-            console.log(error)
+            toast.error(getErrorMessage(error, "Error placing order"));
         });
     }
 

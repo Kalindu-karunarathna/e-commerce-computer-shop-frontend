@@ -1,10 +1,10 @@
 
 import { useEffect, useState } from "react";
-import axios from "axios";
-import env from "../../config/env";
 import toast from "react-hot-toast";
 import Loader from "../../components/loader";
 import { GoVerified } from "react-icons/go";
+import { getAllUsers, toggleBlock } from "../../api/users";
+import { getErrorMessage } from "../../api/errors";
 
 
 export default function AdminUsersPage(){
@@ -14,55 +14,38 @@ export default function AdminUsersPage(){
 
     useEffect(()=>{
         if(!loaded){
-            axios.get(env.BACKEND_URL+"/users/all",{
-                headers:{Authorization:"Bearer "+localStorage.getItem("token"),}
-            })
-            .then((response)=>{
-            setUsers(response.data);
-            setloaded(true);
-        }).catch((error) => {
-            console.error(error);
-            toast.error("Failed to load users");
-            setloaded(true); // stop loader even on error
-        });
+            getAllUsers()
+            .then((data)=>{
+                setUsers(data);
+                setloaded(true);
+            }).catch((error) => {
+                toast.error(getErrorMessage(error, "Failed to load users"));
+                setloaded(true); // stop loader even on error
+            });
         }   
     },[loaded]);
 
 
     const toggleBlockStatus = async (userId, currentStatus) => {
-    try {
-        // ✅ Send the desired status directly to backend
-        await axios.put(
-            `${env.BACKEND_URL}/users/toggle-block/${userId}`,
-            { isBlocked: !currentStatus }, // toggle status
-            {
-                headers: {
-                    Authorization: "Bearer " + localStorage.getItem("token"),
-                },
-            }
-        );
+        try {
+            // Send the desired status directly to backend
+            await toggleBlock(userId, !currentStatus);
 
-        toast.success(!currentStatus ? "User blocked" : "User unblocked");
+            toast.success(!currentStatus ? "User blocked" : "User unblocked");
 
-        // ✅ Update UI instantly without reloading
-        setUsers((prevUsers) =>
-            prevUsers.map((user) =>
-                user._id === userId
-                    ? { ...user, isBlocked: !currentStatus }
-                    : user
-            )
-        );
+            // Update UI instantly without reloading
+            setUsers((prevUsers) =>
+                prevUsers.map((user) =>
+                    user._id === userId
+                        ? { ...user, isBlocked: !currentStatus }
+                        : user
+                )
+            );
 
-    } catch (error) {
-        console.error(error);
-        // ✅ Show backend error message if available
-        if (error.response?.data?.message) {
-            toast.error(error.response.data.message);
-        } else {
-            toast.error("Action failed");
+        } catch (error) {
+            toast.error(getErrorMessage(error, "Action failed"));
         }
-    }
-};
+    };
 
     
     return(
