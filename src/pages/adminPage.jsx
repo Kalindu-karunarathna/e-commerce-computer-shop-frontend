@@ -4,35 +4,22 @@ import AdminProductPage from './admin/adminProductPage';
 import AdminAddProduct from './admin/adminAddProducts';
 import AdminUpdateProduct from './admin/adminUpdateProduct';
 import AdminOrdersPage from './admin/adminOrdersPage';
-import { useEffect,useState } from 'react';
+import { useEffect } from 'react';
 import Loader from '../components/loader';
-import { getMe } from '../api/users';
-import { getToken } from '../utils/authStorage';
+import { useAuth } from '../context/AuthContext';
 import AdminUsersPage from './admin/adminUsersPage';
 
 
 export default function AdminPage(){
 
-    const [user,setUser] = useState(null);
+    const { user, isAdmin, loading } = useAuth();
     const navigate = useNavigate();
 
     useEffect(()=>{
-        const token = getToken();
-        if(token==null){
+        if (!loading && !isAdmin) {
             navigate("/");
-            return;
         }
-        getMe().then((data)=>{
-            if(data.role=="admin"){
-                setUser(data);
-            }
-            else{
-                navigate("/")
-            }
-        }).catch(()=>{
-           navigate("/login")
-        })
-    },[navigate])
+    },[loading, isAdmin, navigate])
 
 
     return(

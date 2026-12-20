@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import UploadFile from "../../utils/mediaUpload";
 import { update as updateProductApi } from "../../api/products";
 import { getErrorMessage } from "../../api/errors";
-import { getToken } from "../../utils/authStorage";
+import { useAuth } from "../../context/AuthContext";
 
 
 export default function AdminUpdateProduct(){
@@ -26,6 +26,7 @@ export default function AdminUpdateProduct(){
     const [isAvailable,setisAvailable]=useState(initialProduct?.isAvailable ?? false);
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+    const { isAdmin } = useAuth();
 
     useEffect(() => {
         if (!initialProduct) {
@@ -40,9 +41,7 @@ export default function AdminUpdateProduct(){
     async function updateProduct(e){
         e.preventDefault(); 
 
-        const token = getToken();
-
-        if(token==null){
+        if(!isAdmin){
             toast.error("you must be log in as admin to update products!");
             navigate("/login");
             return

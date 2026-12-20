@@ -3,11 +3,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { create as createOrder } from "../api/orders";
 import { getErrorMessage } from "../api/errors";
-import { getToken } from "../utils/authStorage";
+import { useAuth } from "../context/AuthContext";
 
 export default function CheckoutPage(){
     const location = useLocation();
     const navigate = useNavigate();
+    const { isAuthenticated } = useAuth();
 
     const [cart,setCart] = useState(location.state || []);
     const [name,setName] = useState("");
@@ -34,9 +35,7 @@ export default function CheckoutPage(){
             return;
         }
 
-        const token = getToken();
-
-        if(token==null){
+        if(!isAuthenticated){
             toast.error("you must be logged in to place an order!")
             navigate("/login");
             return;

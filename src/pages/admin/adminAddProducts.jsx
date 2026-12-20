@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import UploadFile from "../../utils/mediaUpload";
 import { create as createProduct } from "../../api/products";
 import { getErrorMessage } from "../../api/errors";
-import { getToken } from "../../utils/authStorage";
+import { useAuth } from "../../context/AuthContext";
 
 
 export default function AdminAddProduct(){
@@ -22,13 +22,12 @@ export default function AdminAddProduct(){
     const [isAvailable,setisAvailable]=useState(false)
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+    const { isAdmin } = useAuth();
 
     async function addProduct(e){
         e.preventDefault(); 
 
-        const token = getToken();
-
-        if(token==null){
+        if(!isAdmin){
             toast.error("you must be log in as admin to add products!");
             navigate("/login");
             return

@@ -7,12 +7,13 @@ import { CgChevronRight } from "react-icons/cg";
 import { addToCart } from "../utils/cart";
 import { get as getProduct } from "../api/products";
 import { getErrorMessage } from "../api/errors";
-import { getToken } from "../utils/authStorage";
+import { useAuth } from "../context/AuthContext";
 
 export default function ProductOverview(){
 
     const navigate = useNavigate();
     const params = useParams();
+    const { isAuthenticated } = useAuth();
     const [product,setproduct] = useState(null)
     const [status,setstatus]=useState("loading") //loading,error,success
 
@@ -35,8 +36,7 @@ export default function ProductOverview(){
     )
 
     const handleAddToCart = () => {
-    const token = getToken();
-    if (!token) {
+    if (!isAuthenticated) {
         toast.error(`Please login to add ${product.name} to cart`);
         navigate("/login");
         return;
@@ -47,8 +47,7 @@ export default function ProductOverview(){
 
 
     const handleBuyNow = () => {
-    const token = getToken();
-    if (!token) {
+    if (!isAuthenticated) {
         toast.error(`Please login to buy ${product.name}`);
         navigate("/login");
         return;

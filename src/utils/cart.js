@@ -1,15 +1,21 @@
 import toast from "react-hot-toast";
 
-export function getCart(){
-    const cartString = localStorage.getItem("cart");
+// TODO(Step 3): migrate cart and wishlist to server-side storage
 
-    if(cartString==null){
-        localStorage.setItem("cart","[]");
-        return []
-    }
-    else{
-        const cart = JSON.parse(cartString);
-        return cart;
+export function getCart(){
+    try {
+        const cartString = localStorage.getItem("cart");
+
+        if(cartString==null){
+            localStorage.setItem("cart","[]");
+            return []
+        }
+        else{
+            const cart = JSON.parse(cartString);
+            return Array.isArray(cart) ? cart : [];
+        }
+    } catch {
+        return [];
     }
 }
 

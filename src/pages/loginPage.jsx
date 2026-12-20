@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
 import { FcGoogle } from "react-icons/fc";
@@ -7,25 +7,21 @@ import { useGoogleLogin } from '@react-oauth/google';
 import env from "../config/env";
 import { login as loginApi, googleLogin as googleLoginApi } from "../api/auth";
 import { getErrorMessage } from "../api/errors";
-import { setToken } from "../utils/authStorage";
+import { useAuth } from "../context/AuthContext";
 
-function GoogleLoginButton({ onLoadingChange, onSuccessNavigate }) {
+function GoogleLoginButton({ onLoadingChange, onAuthToken }) {
     const googleLogin = useGoogleLogin({
-        onSuccess: (tokenResponse) => {
+        onSuccess: async (tokenResponse) => {
             onLoadingChange(true);
 
-            googleLoginApi(tokenResponse.access_token)
-            .then((data) => {
-                setToken(data.token);
-                toast.success("Google login successful!");
-                onSuccessNavigate(data.role);
-            })
-            .catch((err) => {
+            try {
+                const data = await googleLoginApi(tokenResponse.access_token);
+                await onAuthToken(data.token, data.role, "Google login successful!");
+            } catch (err) {
                 toast.error(getErrorMessage(err, "Google Login failed! Please try again."));
-            })
-            .finally(() => {
+            } finally {
                 onLoadingChange(false);
-            });
+            }
         },
 
         onError: () => {
@@ -49,13 +45,30 @@ export default function LoginPage(){
     const [email,setEmail] = useState("")
     const [password,setPassword] = useState("")
     const navigate = useNavigate()
+    const location = useLocation()
+    const auth = useAuth()
     const [isLoading,setIsLoading] = useState(false)
 
-    function handlePostLoginNavigate(role) {
+    function getRedirectTarget() {
+        const from = location.state?.from;
+        if (typeof from === "string" && from.startsWith("/")) {
+            return from;
+        }
+        if (from && typeof from.pathname === "string") {
+            return `${from.pathname}${from.search || ""}${from.hash || ""}`;
+        }
+        return "/";
+    }
+
+    async function completeAuth(token, fallbackRole, successMessage) {
+        const loggedInUser = await auth.login(token);
+        const role = loggedInUser?.role || fallbackRole;
+        toast.success(successMessage);
+
         if (role === "admin") {
-            navigate("/admin");
+            navigate("/admin", { replace: true });
         } else {
-            navigate("/");
+            navigate(getRedirectTarget(), { replace: true });
         }
     }
 
@@ -68,11 +81,7 @@ export default function LoginPage(){
                 password,
             });
 
-            setToken(data.token);
-
-            toast.success("login successful! welcome..")
-
-            handlePostLoginNavigate(data.role);
+            await completeAuth(data.token, data.role, "login successful! welcome..");
 
         }catch(err){
             toast.error(getErrorMessage(err, "Login failed! Please try again."));
@@ -160,7 +169,7 @@ export default function LoginPage(){
                             {env.GOOGLE_CLIENT_ID && (
                                 <GoogleLoginButton
                                     onLoadingChange={setIsLoading}
-                                    onSuccessNavigate={handlePostLoginNavigate}
+                                    onAuthToken={completeAuth}
                                 />
                             )}
                         </form>

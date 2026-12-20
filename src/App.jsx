@@ -10,6 +10,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import ForgetPassword from './pages/forgetPasswordPage'
 import env from './config/env'
 import ConfigError from './components/ConfigError'
+import { AuthProvider } from './context/AuthContext'
 
 
 function App() {
@@ -19,17 +20,19 @@ function App() {
 
   const appContent = (
     <BrowserRouter>
-      <Toaster position="top-right"/>
+      <AuthProvider>
+        <Toaster position="top-right"/>
 
-      <div className='w-full h-screen bg-primary'>
-        <Routes path="/">
-              <Route path = "/*" element={<HomePage/>}/>
-              <Route path = "login" element={<LoginPage/>}/>
-              <Route path = "register" element={<RegisterPage/>}/>
-              <Route path = "admin/*" element={<AdminPage/>}/>
-              <Route path = "forgot-password" element={<ForgetPassword/>}/>
-        </Routes>
-      </div>
+        <div className='w-full h-screen bg-primary'>
+          <Routes path="/">
+                <Route path = "/*" element={<HomePage/>}/>
+                <Route path = "login" element={<LoginPage/>}/>
+                <Route path = "register" element={<RegisterPage/>}/>
+                <Route path = "admin/*" element={<AdminPage/>}/>
+                <Route path = "forgot-password" element={<ForgetPassword/>}/>
+          </Routes>
+        </div>
+      </AuthProvider>
     </BrowserRouter>
   );
 

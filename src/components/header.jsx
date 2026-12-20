@@ -1,21 +1,10 @@
 import { BiShoppingBag } from 'react-icons/bi'
 import { Link } from 'react-router-dom'
 import UserData from './userData'
-import { useState, useEffect } from 'react'
-import { getMe } from '../api/users'
-import { getToken } from '../utils/authStorage'
+import { useAuth } from '../context/AuthContext'
 
 export default function Header() {
-  const [user, setUser] = useState(null)
-
-  useEffect(() => {
-    const token = getToken()
-    if (token) {
-      getMe()
-        .then((data) => setUser(data))
-        .catch(() => setUser(null))
-    }
-  }, [])
+  const { user } = useAuth()
 
   return (
     <header className="w-full h-25 bg-secondary flex items-center">
