@@ -185,6 +185,7 @@ export default function AdminAddProduct(){
                             </label>
                             <input
                             type="file"
+                            accept="image/jpeg,image/png,image/webp"
                             multiple={true}
                             onChange={(e) => setimages(Array.from(e.target.files))}
                             placeholder="https://example.com/image1.jpg"

@@ -4,6 +4,11 @@ import toast from "react-hot-toast";
 import Loader from "../components/loader";
 import { register as registerApi } from "../api/auth";
 import { getErrorMessage } from "../api/errors";
+import {
+    isValidEmail,
+    validateName,
+    validatePassword,
+} from "../utils/validators";
 
 
 export default function RegisterPage(){
@@ -17,28 +22,32 @@ export default function RegisterPage(){
     const navigate = useNavigate()
 
     async function register(){
-        if(firstName.trim()==""){
-            toast.error("first name is required");
+        const firstNameError = validateName(firstName, "First name");
+        if (firstNameError) {
+            toast.error(firstNameError);
             return;
         }
 
-        if(lastName.trim()==""){
-            toast.error("last name is required");
+        const lastNameError = validateName(lastName, "Last name");
+        if (lastNameError) {
+            toast.error(lastNameError);
             return;
         }
 
-        if(email.trim()==""){
-            toast.error("email is required");
+        const emailError = isValidEmail(email);
+        if (emailError) {
+            toast.error(emailError);
             return;
         }
 
-        if(password.trim()==""){
-            toast.error("password is required");
+        const passwordError = validatePassword(password);
+        if (passwordError) {
+            toast.error(passwordError);
             return;
         }
 
-        if(password!=confirmPassword){
-            toast.error("passwords do not match");
+        if(password !== confirmPassword){
+            toast.error("Passwords do not match");
             return;
         }
 
@@ -109,57 +118,63 @@ export default function RegisterPage(){
                         <form action="#" method="POST" className="space-y-6">
 
                             <div>
-                                <label for="email" className="block text-sm/6 font-medium text-gray-100">First Name</label>
+                                <label htmlFor="firstName" className="block text-sm/6 font-medium text-gray-100">First Name</label>
                                 <div className="mt-2">
                                     <input 
+                                        value={firstName}
                                         onChange={(e)=>{
                                             setFirstName(e.target.value)
                                         }}
-                                        id="email" type="email" placeholder="enter your email" name="email" required autocomplete="email" className="block p w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
+                                        id="firstName" type="text" placeholder="enter your first name" name="firstName" required autoComplete="given-name" className="block p w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
                                 </div>
                             </div>
 
                             <div>
-                                <label for="email" className="block text-sm/6 font-medium text-gray-100">Last Name</label>
+                                <label htmlFor="lastName" className="block text-sm/6 font-medium text-gray-100">Last Name</label>
                                 <div className="mt-2">
                                     <input 
+                                        value={lastName}
                                         onChange={(e)=>{
                                             setLastName(e.target.value)
                                         }}
-                                        id="email" type="email" placeholder="enter your email" name="email" required autocomplete="email" className="block p w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
+                                        id="lastName" type="text" placeholder="enter your last name" name="lastName" required autoComplete="family-name" className="block p w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
                                 </div>
                             </div>
 
                             <div>
-                                <label for="email" className="block text-sm/6 font-medium text-gray-100">Email address</label>
+                                <label htmlFor="email" className="block text-sm/6 font-medium text-gray-100">Email address</label>
                                 <div className="mt-2">
                                     <input 
+                                        value={email}
                                         onChange={(e)=>{
                                             setEmail(e.target.value)
                                         }}
-                                        id="email" type="email" placeholder="enter your email" name="email" required autocomplete="email" className="block p w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
+                                        id="email" type="email" placeholder="enter your email" name="email" required autoComplete="email" className="block p w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
                                 </div>
                             </div>
 
                             <div>
-                                <label for="password" className="block text-sm/6 font-medium text-gray-100">Password</label>
+                                <label htmlFor="password" className="block text-sm/6 font-medium text-gray-100">Password</label>
                                 <div className="mt-2">
                                     <input
+                                        value={password}
                                         onChange={(e)=>{
                                             setPassword(e.target.value)
                                         }}
-                                        id="password" type="password" placeholder="enter your password" name="password" required autocomplete="current-password" className="block w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
+                                        id="password" type="password" placeholder="enter your password" name="password" required autoComplete="new-password" className="block w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
                                 </div>
+                                <p className="mt-1 text-xs text-gray-300">Must be 8–72 characters.</p>
                             </div>
 
                             <div>
-                                <label for="password" className="block text-sm/6 font-medium text-gray-100">Confirm Password</label>
+                                <label htmlFor="confirmPassword" className="block text-sm/6 font-medium text-gray-100">Confirm Password</label>
                                 <div className="mt-2">
                                     <input
+                                        value={confirmPassword}
                                         onChange={(e)=>{
                                             setConfirmPassword(e.target.value)
                                         }}
-                                        id="password" type="password" placeholder="enter your password" name="password" required autocomplete="current-password" className="block w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
+                                        id="confirmPassword" type="password" placeholder="enter your password" name="confirmPassword" required autoComplete="new-password" className="block w-full rounded-md bg-white/5 px-3 py-1.5 text-base text-white outline-1 -outline-offset-1 outline-white/10 placeholder:text-gray-350 focus:outline-2 focus:-outline-offset-2 focus:outline-secondary sm:text-sm/6" />
                                 </div>
                             </div>
 

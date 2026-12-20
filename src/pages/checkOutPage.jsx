@@ -4,6 +4,11 @@ import toast from "react-hot-toast";
 import { create as createOrder } from "../api/orders";
 import { getErrorMessage } from "../api/errors";
 import { useAuth } from "../context/AuthContext";
+import {
+    validateAddress,
+    validateName,
+    validatePhone,
+} from "../utils/validators";
 
 export default function CheckoutPage(){
     const location = useLocation();
@@ -14,6 +19,7 @@ export default function CheckoutPage(){
     const [name,setName] = useState("");
     const [phone,setPhone] = useState("");
     const [address,setAddress]=useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(()=>{
     if(location.state==null){
@@ -28,10 +34,27 @@ export default function CheckoutPage(){
         },0);
     } 
 
-    function submitOrder(){
+    async function submitOrder(){
+        if (cart.length === 0) {
+            toast.error("Your cart is empty");
+            return;
+        }
 
-        if(!name || !phone || !address){
-            toast.error("Please fill all shipping details");
+        const nameError = validateName(name, "Full name");
+        if (nameError) {
+            toast.error(nameError);
+            return;
+        }
+
+        const phoneError = validatePhone(phone);
+        if (phoneError) {
+            toast.error(phoneError);
+            return;
+        }
+
+        const addressError = validateAddress(address);
+        if (addressError) {
+            toast.error(addressError);
             return;
         }
 
@@ -41,26 +64,26 @@ export default function CheckoutPage(){
             return;
         }
 
-        const orderItems=[];
+        const orderItems = cart.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+        }));
 
-        cart.forEach((item)=>{
-            orderItems.push({
-                productId:item.productId,
-                quantity:item.quantity
-                })
-        });
-
-        createOrder({
-            name:name,
-            phone:phone,
-            address:address,
-            items:orderItems
-        }).then(()=>{
+        setIsSubmitting(true);
+        try {
+            await createOrder({
+                name: name.trim(),
+                phone: phone.trim(),
+                address: address.trim(),
+                items: orderItems
+            });
             toast.success("order placed successfully");
             navigate("/orders");
-        }).catch((error)=>{
+        } catch (error) {
             toast.error(getErrorMessage(error, "Error placing order"));
-        });
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
 
@@ -217,10 +240,11 @@ export default function CheckoutPage(){
 
                     <button 
                     type="button"
-                    className="w-full flex justify-center items-center bg-purple-600 text-white px-6 py-3 rounded-lg font-medium shadow-md hover:bg-purple-700 hover:shadow-lg transition-all duration-200 cursor-pointer"
+                    disabled={isSubmitting}
+                    className="w-full flex justify-center items-center bg-purple-600 text-white px-6 py-3 rounded-lg font-medium shadow-md hover:bg-purple-700 hover:shadow-lg transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     onClick={submitOrder}
                 >
-                       Order Now
+                       {isSubmitting ? "Placing Order..." : "Order Now"}
                     </button>
 
                 </div>
