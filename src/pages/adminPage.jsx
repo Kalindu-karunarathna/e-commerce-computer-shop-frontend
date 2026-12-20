@@ -7,6 +7,7 @@ import AdminOrdersPage from './admin/adminOrdersPage';
 import { useEffect,useState } from 'react';
 import Loader from '../components/loader';
 import axios from "axios";
+import env from '../config/env';
 import AdminUsersPage from './admin/adminUsersPage';
 
 
@@ -21,7 +22,7 @@ export default function AdminPage(){
             navigate("/");
             return;
         }
-        axios.get(import.meta.env.VITE_BACKEND_URL+"/users/",{
+        axios.get(env.BACKEND_URL+"/users/",{
             headers:{
                 Authorization:`Bearer ${token}`
             }

@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import axios from "axios";
+import env from "../../config/env";
 import toast from "react-hot-toast";
 import Loader from "../../components/loader";
 import { GoVerified } from "react-icons/go";
@@ -13,7 +14,7 @@ export default function AdminUsersPage(){
 
     useEffect(()=>{
         if(!loaded){
-            axios.get(import.meta.env.VITE_BACKEND_URL+"/users/all",{
+            axios.get(env.BACKEND_URL+"/users/all",{
                 headers:{Authorization:"Bearer "+localStorage.getItem("token"),}
             })
             .then((response)=>{
@@ -32,7 +33,7 @@ export default function AdminUsersPage(){
     try {
         // ✅ Send the desired status directly to backend
         await axios.put(
-            `${import.meta.env.VITE_BACKEND_URL}/users/toggle-block/${userId}`,
+            `${env.BACKEND_URL}/users/toggle-block/${userId}`,
             { isBlocked: !currentStatus }, // toggle status
             {
                 headers: {

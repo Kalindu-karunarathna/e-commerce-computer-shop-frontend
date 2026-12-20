@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import env from "../config/env";
 
 export default function UserData() {
   const [user, setUser] = useState(null);
@@ -14,7 +15,7 @@ export default function UserData() {
 
     if (token != null) {
       axios
-        .get(import.meta.env.VITE_BACKEND_URL + "/users/", {
+        .get(env.BACKEND_URL + "/users/", {
           headers: {
             Authorization: `Bearer ${token}`,
           },

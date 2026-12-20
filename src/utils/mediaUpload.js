@@ -1,15 +1,28 @@
 import { createClient } from "@supabase/supabase-js";
+import env from "../config/env";
 
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
+let supabaseClient = null;
+
+function getSupabaseClient() {
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+    throw new Error(
+      "Image upload is not configured. Missing Supabase environment variables."
+    );
+  }
+
+  if (!supabaseClient) {
+    supabaseClient = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+  }
+
+  return supabaseClient;
+}
 
 export default async function UploadFile(file) {
+  const supabase = getSupabaseClient();
   const timeStamp = Date.now();
   const fileName = timeStamp + "_" + file.name;
 
-  const { data, error } = await supabase.storage
+  const { error } = await supabase.storage
     .from("images")
     .upload(fileName, file, {
       cacheControl: "3600",

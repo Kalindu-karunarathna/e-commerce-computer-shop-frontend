@@ -2,6 +2,7 @@ import {Link} from "react-router-dom"
 import { HiPlus } from "react-icons/hi";
 import { useEffect, useState } from "react";
 import axios from "axios";
+import env from "../../config/env";
 import toast from "react-hot-toast";
 import Loader from "../../components/loader";
 import OrdersInfo from "../../components/viewOrderInfo";
@@ -17,7 +18,7 @@ export default function AdminOrdersPage(){
 
             const token = localStorage.getItem("token")
 
-            axios.get(import.meta.env.VITE_BACKEND_URL+"/orders",{
+            axios.get(env.BACKEND_URL+"/orders",{
                 headers:{
                 Authorization: "Bearer " + token
             }

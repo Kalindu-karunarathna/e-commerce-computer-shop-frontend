@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import env from "../config/env";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
 
@@ -49,7 +50,7 @@ export default function RegisterPage(){
 
 
         try{
-           await axios.post(import.meta.env.VITE_BACKEND_URL+"/users/",{
+           await axios.post(env.BACKEND_URL+"/users/",{
                     email : email.trim(),
                     password : password.trim(),
                     firstName:firstName.trim(),

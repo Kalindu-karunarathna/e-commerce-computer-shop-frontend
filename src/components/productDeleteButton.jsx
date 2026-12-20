@@ -1,6 +1,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import axios from "axios";
+import env from "../config/env";
 
 export default function ProductDeleteButton(props){
 
@@ -15,7 +16,7 @@ export default function ProductDeleteButton(props){
        
 
         const token = localStorage.getItem("token");
-        axios.delete(import.meta.env.VITE_BACKEND_URL+"/products/"+productID,{
+        axios.delete(env.BACKEND_URL+"/products/"+productID,{
             headers:{Authorization : "Bearer "+token}
         }).then(()=>{toast.success(`Product ${productID} deleted successfully`);
                     reload(); 

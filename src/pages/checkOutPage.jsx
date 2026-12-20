@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import axios from "axios";
+import env from "../config/env";
 
 export default function CheckoutPage(){
     const location = useLocation();
@@ -49,7 +50,7 @@ export default function CheckoutPage(){
                 })
         });
 
-        axios.post(import.meta.env.VITE_BACKEND_URL+"/orders",{
+        axios.post(env.BACKEND_URL+"/orders",{
             name:name,
             phone:phone,
             address:address,

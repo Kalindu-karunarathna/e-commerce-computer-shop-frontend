@@ -1,6 +1,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import axios from "axios";
+import env from "../config/env";
 
 export default function OrdersInfo({ order }) {
 
@@ -125,7 +126,7 @@ export default function OrdersInfo({ order }) {
                         ()=>{
                             const token = localStorage.getItem("token");
 
-                            axios.put(import.meta.env.VITE_BACKEND_URL+`/orders/${order.orderId}`,{
+                            axios.put(env.BACKEND_URL+`/orders/${order.orderId}`,{
                                 status:status,
                                 notes:notes
                             },{

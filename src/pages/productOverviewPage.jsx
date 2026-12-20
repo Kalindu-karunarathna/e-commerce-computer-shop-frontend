@@ -1,4 +1,5 @@
 import axios from "axios";
+import env from "../config/env";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useNavigate, useParams } from "react-router-dom"
@@ -17,7 +18,7 @@ export default function ProductOverview(){
     useEffect(
         ()=>{
             if(status=="loading"){
-                axios.get(import.meta.env.VITE_BACKEND_URL+"/products/"+params.productId).then(
+                axios.get(env.BACKEND_URL+"/products/"+params.productId).then(
                     (response)=>{
                         setproduct(response.data);
                         setstatus("success");

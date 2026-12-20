@@ -2,6 +2,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
+import env from "../../config/env";
 import UploadFile from "../../utils/mediaUpload";
 
 
@@ -79,7 +80,7 @@ export default function AdminUpdateProduct(){
                                         .filter(name => name !== "");
 
 
-            await axios.put(import.meta.env.VITE_BACKEND_URL+"/products/"+productId,{
+            await axios.put(env.BACKEND_URL+"/products/"+productId,{
                 productId : productId,
                 name : name,
                 altNames : altNamesInArray,

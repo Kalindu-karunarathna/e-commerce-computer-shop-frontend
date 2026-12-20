@@ -1,4 +1,5 @@
 import axios from "axios";
+import env from "../config/env";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
@@ -27,7 +28,7 @@ export default function ForgetPassword() {
         setLoading(true);
         try {
             await axios.post(
-                import.meta.env.VITE_BACKEND_URL + "/users/validate-otp",
+                env.BACKEND_URL + "/users/validate-otp",
                 {
                     otp: otp.trim(),
                     newPassword,
@@ -56,7 +57,7 @@ export default function ForgetPassword() {
 
         try {
             await axios.post(
-                import.meta.env.VITE_BACKEND_URL + "/users/send-otp",
+                env.BACKEND_URL + "/users/send-otp",
                 {
                     email:  email.trim() , 
                 }

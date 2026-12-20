@@ -1,4 +1,5 @@
 import axios from "axios";
+import env from "../config/env";
 import { useEffect, useState } from "react";
 import { FiSearch } from "react-icons/fi"; // 🔍 modern search icon
 import Loader from "../components/loader";
@@ -18,7 +19,7 @@ export default function ProductPage() {
     try {
       setLoaded(false);
       const response = await axios.get(
-        import.meta.env.VITE_BACKEND_URL + "/products"
+        env.BACKEND_URL + "/products"
       );
       setProducts(response.data);
       setLoaded(true);
@@ -36,12 +37,12 @@ export default function ProductPage() {
 
         if (query.trim() === "") {
           const response = await axios.get(
-            import.meta.env.VITE_BACKEND_URL + "/products"
+            env.BACKEND_URL + "/products"
           );
           setProducts(response.data);
         } else {
           const response = await axios.get(
-            import.meta.env.VITE_BACKEND_URL + `/products/search/${query}`
+            env.BACKEND_URL + `/products/search/${query}`
           );
           setProducts(response.data || []);
         }

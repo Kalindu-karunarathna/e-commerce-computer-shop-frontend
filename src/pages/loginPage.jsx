@@ -4,89 +4,83 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
 import { FcGoogle } from "react-icons/fc";
-import { GoogleLogin, useGoogleLogin } from '@react-oauth/google';
+import { useGoogleLogin } from '@react-oauth/google';
+import env from "../config/env";
 
+function GoogleLoginButton({ onLoadingChange, onSuccessNavigate }) {
+    const googleLogin = useGoogleLogin({
+        onSuccess: (tokenResponse) => {
+            onLoadingChange(true);
+
+            axios.post(env.BACKEND_URL + "/users/google-login", {
+                token: tokenResponse.access_token,
+            })
+            .then((res) => {
+                localStorage.setItem("token", res.data.token);
+                toast.success("Google login successful!");
+                onSuccessNavigate(res.data.role);
+            })
+            .catch((err) => {
+                if (err.response?.data?.message) {
+                    toast.error(err.response.data.message);
+                } else {
+                    toast.error("Google Login failed! Please try again.");
+                }
+            })
+            .finally(() => {
+                onLoadingChange(false);
+            });
+        },
+
+        onError: () => {
+            toast.error("Google login failed!");
+        },
+
+        onNonOAuthError: () => {
+            toast.error("Google login failed!");
+        }
+    });
+
+    return (
+        <div>
+            <button onClick={googleLogin} type="button" className="flex w-full justify-center rounded-md bg-indigo-300/50  px-3 py-1.5 text-sm/6 font-semibold text-white hover:bg-indigo-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"><FcGoogle size={22}/>
+            Continue with Google</button>
+        </div>
+    );
+}
 
 export default function LoginPage(){
     const [email,setEmail] = useState("")
     const [password,setPassword] = useState("")
     const navigate = useNavigate()
     const [isLoading,setIsLoading] = useState(false)
-    const googleLogin = useGoogleLogin({
-    onSuccess: (tokenResponse) => {
-        setIsLoading(true);
 
-        axios.post(import.meta.env.VITE_BACKEND_URL + "/users/google-login", {
-        token: tokenResponse.access_token,
-        })
-        .then((res) => {
-        console.log(res.data);
-
-        localStorage.setItem("token", res.data.token);
-        toast.success("Google login successful!");
-
-        if (res.data.role === "admin") {
+    function handlePostLoginNavigate(role) {
+        if (role === "admin") {
             navigate("/admin");
         } else {
             navigate("/");
         }
-        })
-        .catch((err) => {
-        console.log(err);
-        if (err.response?.data?.message) {
-            toast.error(err.response.data.message)
-        } else {
-            toast.error("Google Login failed! Please try again.")
-        }
-        })
-        .finally(() => {
-        setIsLoading(false);
-        });
-    },
-
-    onError: () => {
-        toast.error("Google login failed!");
-    },
-
-    onNonOAuthError: () => {
-        toast.error("Google login failed!");
     }
-    });
-
-
 
     async function login(){
-        console.log("login button clicked")
-        console.log("email : ",email)
-       
-
         setIsLoading(true)
 
         try{
-            const res = await axios.post(import.meta.env.VITE_BACKEND_URL+"/users/login",{
+            const res = await axios.post(env.BACKEND_URL+"/users/login",{
                     email : email,
                     password : password,
                 });
-                console.log(res.data);
 
                 localStorage.setItem("token",res.data.token);
-               
 
                 toast.success("login successful! welcome..")
 
-                if(res.data.role=="admin"){
-                   navigate("/admin")
-                }
-                else{
-                    navigate("/")
-                }
-
-               
+                handlePostLoginNavigate(res.data.role);
 
         }catch(err){
-            console.log("error during login : ")
             if (err.response?.data?.message) {
-            toast.error(err.response.data.message)
+                toast.error(err.response.data.message)
             } else {
                 toast.error("Login failed! Please try again.")
             }
@@ -172,10 +166,12 @@ export default function LoginPage(){
                                 <button onClick={login} type="button" className="flex w-full justify-center rounded-md bg-indigo-500 px-3 py-1.5 text-sm/6 font-semibold text-white hover:bg-indigo-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500">Log in</button>
                             </div>
 
-                            <div>
-                                <button onClick={googleLogin} type="button" className="flex w-full justify-center rounded-md bg-indigo-300/50  px-3 py-1.5 text-sm/6 font-semibold text-white hover:bg-indigo-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"><FcGoogle size={22}/>
-                                Continue with Google</button>
-                            </div>
+                            {env.GOOGLE_CLIENT_ID && (
+                                <GoogleLoginButton
+                                    onLoadingChange={setIsLoading}
+                                    onSuccessNavigate={handlePostLoginNavigate}
+                                />
+                            )}
                         </form>
 
                         <p className="mt-10 text-center text-sm/6 text-gray-600">
