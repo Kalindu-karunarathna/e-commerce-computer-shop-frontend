@@ -71,8 +71,8 @@ src/
 | `/forgot-password` | Public | Two-step OTP password reset flow |
 | `/cart` | Logged-in | Shopping cart (localStorage-backed until Step 3) |
 | `/checkout` | Logged-in | Shipping details validation and order placement |
-| `/orders` | Logged-in | Customer order history and detail modal |
-| `/admin` | Admin | Admin order management |
+| `/orders` | Logged-in | Logged-in user's own order history and detail modal (`GET /orders`) |
+| `/admin` | Admin | Admin order management — all orders (`GET /orders/all`) |
 | `/admin/products` | Admin | Admin product inventory table |
 | `/admin/add-products` | Admin | Create product with validated image uploads |
 | `/admin/update-product` | Admin | Edit existing product (receives product via router state) |

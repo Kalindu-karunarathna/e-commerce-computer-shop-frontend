@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { list as listOrders } from "../../api/orders";
+import { listAll as listAllOrders } from "../../api/orders";
 import { getErrorMessage } from "../../api/errors";
 import Loader from "../../components/loader";
 import OrdersInfo from "../../components/viewOrderInfo";
@@ -17,7 +17,7 @@ export default function AdminOrdersPage() {
 
     const controller = new AbortController();
 
-    listOrders({ signal: controller.signal })
+    listAllOrders({ signal: controller.signal })
       .then((data) => {
         setOrders(data);
         setError("");

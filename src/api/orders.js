@@ -10,6 +10,11 @@ export async function list(config) {
   return response.data;
 }
 
+export async function listAll(config) {
+  const response = await apiClient.get("/orders/all", config);
+  return response.data;
+}
+
 export async function updateStatus(orderId, payload) {
   const response = await apiClient.put(
     `/orders/${encodeURIComponent(orderId)}`,
