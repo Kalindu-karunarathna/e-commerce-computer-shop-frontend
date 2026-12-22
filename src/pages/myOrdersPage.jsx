@@ -48,9 +48,9 @@ export default function MyOrdersPage() {
   };
 
   return (
-    <div className="w-full h-full flex justify-center items-center  relative">
-      <div className="p-6 bg-primary min-h-screen">
-        <div className="bg-white shadow-lg rounded-2xl overflow-hidden">
+    <div className="w-full flex items-start justify-start relative">
+      <div className="w-full min-w-0 p-6 bg-primary min-h-screen">
+        <div className="bg-white shadow-lg rounded-2xl overflow-hidden max-w-full">
           {/* Header */}
           <div className="px-6 py-4 border-b border-gray-300 flex justify-between items-center">
             <h2 className="text-2xl font-bold text-gray-800 mb-6 mt-6">
@@ -61,7 +61,7 @@ export default function MyOrdersPage() {
           {/* Table */}
           <div className="overflow-x-auto">
             {!loaded ? (
-              <Loader />
+              <Loader fullScreen={false} />
             ) : error ? (
               <div className="p-8 text-center space-y-3">
                 <p className="text-red-600 font-medium">{error}</p>

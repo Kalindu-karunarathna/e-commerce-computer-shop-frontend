@@ -50,9 +50,9 @@ export default function AdminProductPage() {
   };
 
   return (
-    <div className="w-full h-full flex justify-center items-center  relative">
-      <div className="p-6 bg-primary min-h-screen">
-        <div className="bg-white shadow-lg rounded-2xl overflow-hidden">
+    <div className="w-full flex items-start justify-start relative">
+      <div className="w-full min-w-0 p-6 bg-primary min-h-screen">
+        <div className="bg-white shadow-lg rounded-2xl overflow-hidden max-w-full">
           {/* Header */}
           <div className="px-6 py-4 border-b border-gray-300 flex justify-between items-center">
             <h2 className="text-2xl font-bold text-gray-800 mb-6 mt-6">
@@ -60,6 +60,8 @@ export default function AdminProductPage() {
             </h2>
             <Link
               to="/admin/add-products"
+              aria-label="Add product"
+              title="Add product"
               className="rounded-full border-4 border-accent text-accent duration-300
                                 hover:bg-accent hover:text-white cursor-pointer text-4xl"
             >
@@ -70,7 +72,7 @@ export default function AdminProductPage() {
           {/* Table */}
           <div className="overflow-x-auto">
             {!loaded ? (
-              <Loader />
+              <Loader fullScreen={false} />
             ) : error ? (
               <div className="p-8 text-center space-y-3">
                 <p className="text-red-600 font-medium">{error}</p>
@@ -101,37 +103,52 @@ export default function AdminProductPage() {
                 </thead>
 
                 <tbody className="divide-y divide-gray-300">
-                  {products.map((item, index) => (
-                    <tr key={item.productId || index} className="hover:bg-gray-50 transition">
-                      <td className="px-6 py-4">
-                        <img src={item.images[0]} className="w-7.5 h-7.5 " />
-                      </td>
-                      <td className="px-6 py-4">{item.productId}</td>
-                      <td className="px-6 py-4">{item.name}</td>
-                      <td className="px-6 py-4">{item.price}</td>
-                      <td className="px-6 py-4">{item.labelPrice}</td>
-                      <td className="px-6 py-4">{item.category}</td>
-                      <td className="px-6 py-4">{item.brand}</td>
-                      <td className="px-6 py-4">{item.model}</td>
-                      <td className="px-6 py-4">{item.stock}</td>
-                      <td className="px-6 py-4">
-                        {item.isAvailable ? "Available" : "Unavailable"}
-                      </td>
-                      <td className="px-6 py-4 flex gap-2">
-                        <Link
-                          to="/admin/update-product"
-                          className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 active:bg-blue-800 transition"
-                          state={item}
-                        >
-                          edit
-                        </Link>
-                        <ProductDeleteButton
-                          productId={item.productId}
-                          reload={reloadProducts}
-                        />
+                  {products.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={11}
+                        className="px-6 py-8 text-center text-gray-500"
+                      >
+                        No products yet
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    products.map((item, index) => (
+                      <tr key={item.productId || index} className="hover:bg-gray-50 transition">
+                        <td className="px-6 py-4">
+                          <img
+                            src={item.images?.[0] || "/default.jpg"}
+                            alt={item.name}
+                            className="w-7.5 h-7.5 "
+                          />
+                        </td>
+                        <td className="px-6 py-4">{item.productId}</td>
+                        <td className="px-6 py-4">{item.name}</td>
+                        <td className="px-6 py-4">{item.price}</td>
+                        <td className="px-6 py-4">{item.labelPrice}</td>
+                        <td className="px-6 py-4">{item.category}</td>
+                        <td className="px-6 py-4">{item.brand}</td>
+                        <td className="px-6 py-4">{item.model}</td>
+                        <td className="px-6 py-4">{item.stock}</td>
+                        <td className="px-6 py-4">
+                          {item.isAvailable ? "Available" : "Unavailable"}
+                        </td>
+                        <td className="px-6 py-4 flex gap-2">
+                          <Link
+                            to="/admin/update-product"
+                            className="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 active:bg-blue-800 transition"
+                            state={item}
+                          >
+                            edit
+                          </Link>
+                          <ProductDeleteButton
+                            productId={item.productId}
+                            reload={reloadProducts}
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             )}
