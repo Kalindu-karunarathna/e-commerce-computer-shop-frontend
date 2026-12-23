@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CgChevronRight } from "react-icons/cg";
+import { FiMinus, FiPlus } from "react-icons/fi";
 import Loader from "../components/loader";
 import ImageSlider from "../components/imageSlider";
 import ProductCard from "../components/product-card";
@@ -13,20 +14,20 @@ import { useAuth } from "../context/AuthContext";
 import {
   discountPercent,
   formatPrice,
-  getProductImage,
 } from "../utils/format";
 import { buildCatalogUrl } from "../utils/catalogParams";
 
 function ProductOverviewContent({ productId }) {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  const { add: addToServerCart } = useCart();
+  const { cart, busyIds, add: addToServerCart } = useCart();
   const [product, setProduct] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | error | success
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [categorySlug, setCategorySlug] = useState("");
   const [relatedProducts, setRelatedProducts] = useState([]);
+  const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -111,7 +112,6 @@ function ProductOverviewContent({ productId }) {
     setRetryCount((count) => count + 1);
   };
 
-  // TODO(Step 3): server-side stock enforcement
   const isOutOfStock =
     product &&
     (product.inStock === false ||
@@ -123,7 +123,18 @@ function ProductOverviewContent({ productId }) {
     typeof product.stock === "number" &&
     product.stock <= 5;
 
-  const handleAddToCart = () => {
+  const existingCartItem = product
+    ? cart?.items?.find((item) => item.productId === product.productId)
+    : null;
+  const inCartQty = existingCartItem?.quantity ?? 0;
+  const maxStock =
+    typeof product?.stock === "number" ? Math.max(0, product.stock) : 10;
+  const remainingRoom = Math.max(0, Math.min(maxStock, 100) - inCartQty);
+  const maxAddable = Math.min(10, remainingRoom);
+  const clampedQuantity = maxAddable > 0 ? Math.min(quantity, maxAddable) : 1;
+  const isCartBusy = product ? busyIds.has(product.productId) : false;
+
+  const handleAddToCart = async () => {
     if (isOutOfStock) {
       return;
     }
@@ -132,11 +143,20 @@ function ProductOverviewContent({ productId }) {
       navigate("/login");
       return;
     }
+    if (maxAddable <= 0) {
+      toast.error(`You already have the maximum available quantity in your cart.`);
+      return;
+    }
 
-    addToServerCart(product, 1).catch(() => {});
+    try {
+      await addToServerCart(product, clampedQuantity);
+      setQuantity(1);
+    } catch {
+      // Toast shown by CartContext
+    }
   };
 
-  const handleBuyNow = () => {
+  const handleBuyNow = async () => {
     if (isOutOfStock) {
       return;
     }
@@ -146,18 +166,15 @@ function ProductOverviewContent({ productId }) {
       return;
     }
 
-    navigate("/checkout", {
-      state: [
-        {
-          productId: product.productId,
-          name: product.name,
-          price: product.price,
-          labelPrice: product.labelPrice,
-          quantity: 1,
-          image: getProductImage(product),
-        },
-      ],
-    });
+    if (inCartQty === 0) {
+      try {
+        await addToServerCart(product, 1);
+      } catch {
+        return;
+      }
+    }
+
+    navigate("/checkout");
   };
 
   if (status === "loading") {
@@ -329,22 +346,67 @@ function ProductOverviewContent({ productId }) {
           )}
 
           {/* Actions */}
-          <div className="pt-2 space-y-2">
-            <div className="flex flex-col sm:flex-row gap-3">
+          <div className="pt-2 space-y-3">
+            {inCartQty > 0 && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs font-medium text-purple-700"
+              >
+                {inCartQty} in your cart
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Quantity Stepper */}
+              <div className="inline-flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden">
+                <button
+                  type="button"
+                  disabled={isOutOfStock || isCartBusy || clampedQuantity <= 1}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="w-10 h-11 flex items-center justify-center text-gray-700 hover:bg-gray-100 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                >
+                  <FiMinus className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <span
+                  aria-label="Selected quantity"
+                  className="px-4 text-sm font-semibold text-gray-900 min-w-[2.5rem] text-center"
+                >
+                  {clampedQuantity}
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    isOutOfStock ||
+                    isCartBusy ||
+                    maxAddable <= 0 ||
+                    clampedQuantity >= maxAddable
+                  }
+                  onClick={() =>
+                    setQuantity((q) => Math.min(maxAddable, q + 1))
+                  }
+                  aria-label="Increase quantity"
+                  className="w-10 h-11 flex items-center justify-center text-gray-700 hover:bg-gray-100 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                >
+                  <FiPlus className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
               <button
                 type="button"
-                disabled={isOutOfStock}
+                disabled={isOutOfStock || isCartBusy || (isAuthenticated && maxAddable <= 0)}
                 onClick={handleAddToCart}
-                className="flex-1 bg-white text-accent px-6 py-3 rounded-lg text-sm font-semibold border border-accent shadow-sm hover:bg-accent hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-accent"
+                className="flex-1 min-w-[140px] bg-white text-accent px-6 py-3 rounded-lg text-sm font-semibold border border-accent shadow-sm hover:bg-accent hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-accent"
               >
-                Add to Cart
+                {isCartBusy ? "Updating..." : "Add to Cart"}
               </button>
 
               <button
                 type="button"
-                disabled={isOutOfStock}
+                disabled={isOutOfStock || isCartBusy}
                 onClick={handleBuyNow}
-                className="flex-1 bg-purple-600 text-white px-6 py-3 rounded-lg text-sm font-semibold shadow-sm hover:bg-purple-700 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-600"
+                className="flex-1 min-w-[140px] bg-purple-600 text-white px-6 py-3 rounded-lg text-sm font-semibold shadow-sm hover:bg-purple-700 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-600"
               >
                 Buy Now
               </button>
