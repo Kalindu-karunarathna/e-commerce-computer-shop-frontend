@@ -12,6 +12,8 @@ import AdminRoute from "./routes/AdminRoute";
 import HomePage from "./pages/homePage";
 import ProductPage from "./pages/productPage";
 import ProductOverview from "./pages/productOverviewPage";
+import AboutPage from "./pages/aboutPage";
+import ContactPage from "./pages/contactPage";
 import CartPage from "./pages/cart";
 import CheckoutPage from "./pages/checkOutPage";
 import MyOrdersPage from "./pages/myOrdersPage";
@@ -24,6 +26,9 @@ import AdminProductPage from "./pages/admin/adminProductPage";
 import AdminAddProduct from "./pages/admin/adminAddProducts";
 import AdminUpdateProduct from "./pages/admin/adminUpdateProduct";
 import AdminUsersPage from "./pages/admin/adminUsersPage";
+import AdminCategoriesPage from "./pages/admin/adminCategoriesPage";
+import AdminBrandsPage from "./pages/admin/adminBrandsPage";
+import AdminMessagesPage from "./pages/admin/adminMessagesPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 function App() {
@@ -42,9 +47,8 @@ function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/products" element={<ProductPage />} />
               <Route path="/overview/:productId" element={<ProductOverview />} />
-              {/* TODO(Step 2): real about and contact pages */}
-              <Route path="/about" element={<h1>about</h1>} />
-              <Route path="/contact" element={<h1>contacts</h1>} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
 
               <Route element={<ProtectedRoute />}>
                 <Route path="/cart" element={<CartPage />} />
@@ -69,7 +73,10 @@ function App() {
               <Route path="products" element={<AdminProductPage />} />
               <Route path="add-products" element={<AdminAddProduct />} />
               <Route path="update-product" element={<AdminUpdateProduct />} />
+              <Route path="categories" element={<AdminCategoriesPage />} />
+              <Route path="brands" element={<AdminBrandsPage />} />
               <Route path="users" element={<AdminUsersPage />} />
+              <Route path="messages" element={<AdminMessagesPage />} />
               {/* TODO(Step 6): reviews UI */}
               <Route path="reviews" element={<h1>reviews</h1>} />
               <Route path="*" element={<NotFoundPage />} />

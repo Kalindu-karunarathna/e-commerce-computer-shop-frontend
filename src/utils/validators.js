@@ -70,3 +70,30 @@ export function validateOtp(otp) {
   }
   return null;
 }
+
+export function validateMessage(message) {
+  const trimmed = typeof message === "string" ? message.trim() : "";
+  if (!trimmed) {
+    return "Message is required";
+  }
+  if (trimmed.length < 10 || trimmed.length > 2000) {
+    return "Message must be between 10 and 2000 characters";
+  }
+  return null;
+}
+
+export function validateOptionalUrl(url, label = "URL") {
+  const trimmed = typeof url === "string" ? url.trim() : "";
+  if (!trimmed) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return `${label} must start with http:// or https://`;
+    }
+    return null;
+  } catch {
+    return `Please enter a valid ${label.toLowerCase()}`;
+  }
+}
