@@ -54,24 +54,24 @@ export default function Header() {
 
   return (
     <header className="w-full bg-secondary border-b border-gray-200 relative z-30">
-      <div className="w-full min-h-16 sm:min-h-20 xl:min-h-25 px-2.5 sm:px-6 flex items-center justify-between gap-2">
+      <div className="w-full min-h-16 sm:min-h-20 xl:min-h-25 px-2 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-2">
         <Link
           to="/"
           onClick={closeMenu}
-          className="flex items-center gap-1.5 sm:gap-2 min-w-0"
+          className="flex items-center gap-1 sm:gap-2 min-w-0"
         >
           <img
             src="/logo.png"
             alt={`${site.name} logo`}
             className="w-8 h-8 sm:w-12 sm:h-12 lg:w-20 lg:h-20 xl:w-25 xl:h-25 shrink-0"
           />
-          <span className="min-w-0 truncate text-lg sm:text-2xl lg:text-5xl xl:text-7xl font-normal tracking-tight">
+          <span className="min-w-0 truncate text-base sm:text-2xl lg:text-5xl xl:text-7xl font-normal tracking-tight">
             {site.name.toUpperCase()}
           </span>
         </Link>
 
         {/* Desktop Nav & Actions */}
-        <div className="flex items-center justify-end gap-1.5 sm:gap-4 lg:gap-6 xl:gap-8 shrink-0">
+        <div className="flex items-center justify-end gap-1 sm:gap-4 lg:gap-6 xl:gap-8 shrink-0">
           <nav
             aria-label="Primary navigation"
             className="hidden md:flex items-center space-x-4 lg:space-x-6 xl:space-x-8"

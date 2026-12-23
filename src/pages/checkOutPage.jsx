@@ -50,6 +50,7 @@ export default function CheckoutPage() {
 
   const submittingRef = useRef(false);
   const didMountRefreshRef = useRef(false);
+  const orderPlacedRef = useRef(false);
 
   // Refresh cart on mount so checkout always has the latest stock and prices
   useEffect(() => {
@@ -62,9 +63,15 @@ export default function CheckoutPage() {
     });
   }, [refresh]);
 
-  // Redirect to /cart when cart is empty after initial load (unless a 409 conflict banner is active)
+  // Redirect to /cart when cart is empty after initial load (unless a 409 conflict banner is active or an order was just placed)
   useEffect(() => {
-    if (initialized && !loading && isEmpty && !conflictInfo) {
+    if (
+      initialized &&
+      !loading &&
+      isEmpty &&
+      !conflictInfo &&
+      !orderPlacedRef.current
+    ) {
       toast("Your cart is empty.", { id: "checkout-empty" });
       navigate("/cart", { replace: true });
     }
@@ -132,6 +139,7 @@ export default function CheckoutPage() {
       }
 
       const result = await createOrder(payload);
+      orderPlacedRef.current = true;
       const orderId = result?.orderId || result?.order?.orderId;
 
       await refresh();
