@@ -26,6 +26,9 @@ import AdminProductPage from "./pages/admin/adminProductPage";
 import AdminAddProduct from "./pages/admin/adminAddProducts";
 import AdminUpdateProduct from "./pages/admin/adminUpdateProduct";
 import AdminUsersPage from "./pages/admin/adminUsersPage";
+import AdminCategoriesPage from "./pages/admin/adminCategoriesPage";
+import AdminBrandsPage from "./pages/admin/adminBrandsPage";
+import AdminMessagesPage from "./pages/admin/adminMessagesPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 function App() {
@@ -70,7 +73,10 @@ function App() {
               <Route path="products" element={<AdminProductPage />} />
               <Route path="add-products" element={<AdminAddProduct />} />
               <Route path="update-product" element={<AdminUpdateProduct />} />
+              <Route path="categories" element={<AdminCategoriesPage />} />
+              <Route path="brands" element={<AdminBrandsPage />} />
               <Route path="users" element={<AdminUsersPage />} />
+              <Route path="messages" element={<AdminMessagesPage />} />
               {/* TODO(Step 6): reviews UI */}
               <Route path="reviews" element={<h1>reviews</h1>} />
               <Route path="*" element={<NotFoundPage />} />
