@@ -12,6 +12,8 @@ import AdminRoute from "./routes/AdminRoute";
 import HomePage from "./pages/homePage";
 import ProductPage from "./pages/productPage";
 import ProductOverview from "./pages/productOverviewPage";
+import AboutPage from "./pages/aboutPage";
+import ContactPage from "./pages/contactPage";
 import CartPage from "./pages/cart";
 import CheckoutPage from "./pages/checkOutPage";
 import MyOrdersPage from "./pages/myOrdersPage";
@@ -42,9 +44,8 @@ function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/products" element={<ProductPage />} />
               <Route path="/overview/:productId" element={<ProductOverview />} />
-              {/* TODO(Step 2): real about and contact pages */}
-              <Route path="/about" element={<h1>about</h1>} />
-              <Route path="/contact" element={<h1>contacts</h1>} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
 
               <Route element={<ProtectedRoute />}>
                 <Route path="/cart" element={<CartPage />} />

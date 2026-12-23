@@ -62,9 +62,9 @@ export default function UserData() {
           )}
         </div>
       ) : (
-        <div className="flex space-x-8">
-          <Link to="/login">Login</Link>
-          <Link to="/register">Register</Link>
+        <div className="flex items-center space-x-3 sm:space-x-6 lg:space-x-8 text-sm sm:text-base shrink-0">
+          <Link to="/login" className="hover:text-purple-700 transition-colors">Login</Link>
+          <Link to="/register" className="hover:text-purple-700 transition-colors">Register</Link>
         </div>
       )}
     </>
