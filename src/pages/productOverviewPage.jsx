@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CgChevronRight } from "react-icons/cg";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
 import { FiMinus, FiPlus } from "react-icons/fi";
 import Loader from "../components/loader";
 import ImageSlider from "../components/imageSlider";
 import ProductCard from "../components/product-card";
 import { useCart } from "../context/CartContext";
+import { useWishlist } from "../context/WishlistContext";
 import { get as getProduct, list as listProducts } from "../api/products";
 import { listCached as listCategoriesCached } from "../api/categories";
 import { getErrorMessage } from "../api/errors";
@@ -21,6 +23,11 @@ function ProductOverviewContent({ productId }) {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const { cart, busyIds, add: addToServerCart } = useCart();
+  const {
+    has: isInWishlist,
+    toggle: toggleWishlist,
+    busyIds: wishlistBusyIds,
+  } = useWishlist();
   const [product, setProduct] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | error | success
   const [errorMessage, setErrorMessage] = useState("");
@@ -272,18 +279,38 @@ function ProductOverviewContent({ productId }) {
 
         {/* Right: Product Details */}
         <div className="w-full bg-white shadow-md rounded-2xl p-6 sm:p-8 flex flex-col gap-4">
-          <div className="space-y-1">
-            {(product.brand || product.model) && (
-              <p className="text-sm font-medium text-purple-700">
-                {[product.brand, product.model].filter(Boolean).join(" • ")}
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              {(product.brand || product.model) && (
+                <p className="text-sm font-medium text-purple-700">
+                  {[product.brand, product.model].filter(Boolean).join(" • ")}
+                </p>
+              )}
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                {product.name}
+              </h1>
+              <p className="text-sm text-gray-500">
+                Product ID: <span className="font-mono">{product.productId}</span>
               </p>
-            )}
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-              {product.name}
-            </h1>
-            <p className="text-sm text-gray-500">
-              Product ID: <span className="font-mono">{product.productId}</span>
-            </p>
+            </div>
+            <button
+              type="button"
+              disabled={wishlistBusyIds.has(product.productId)}
+              onClick={() => toggleWishlist(product).catch(() => {})}
+              aria-pressed={isInWishlist(product.productId)}
+              aria-label={
+                isInWishlist(product.productId)
+                  ? "Remove from wishlist"
+                  : "Add to wishlist"
+              }
+              className="shrink-0 w-11 h-11 rounded-full border border-gray-200 bg-white shadow-xs flex items-center justify-center text-lg hover:bg-gray-50 transition cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+            >
+              {isInWishlist(product.productId) ? (
+                <FaHeart className="text-red-500" aria-hidden="true" />
+              ) : (
+                <FaRegHeart className="text-gray-600" aria-hidden="true" />
+              )}
+            </button>
           </div>
 
           {product.altNames && product.altNames.length > 0 && (

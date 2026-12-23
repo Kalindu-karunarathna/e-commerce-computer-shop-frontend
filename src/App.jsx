@@ -8,6 +8,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import MainLayout from "./components/MainLayout";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
+import { WishlistProvider } from "./context/WishlistContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import AdminRoute from "./routes/AdminRoute";
 import HomePage from "./pages/homePage";
@@ -16,6 +17,7 @@ import ProductOverview from "./pages/productOverviewPage";
 import AboutPage from "./pages/aboutPage";
 import ContactPage from "./pages/contactPage";
 import CartPage from "./pages/cart";
+import WishlistPage from "./pages/wishlistPage";
 import CheckoutPage from "./pages/checkOutPage";
 import MyOrdersPage from "./pages/myOrdersPage";
 import LoginPage from "./pages/loginPage";
@@ -41,7 +43,8 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <CartProvider>
-          <Toaster position="top-right" />
+          <WishlistProvider>
+            <Toaster position="top-right" />
 
         <div className="w-full h-screen bg-primary">
           <Routes>
@@ -54,6 +57,7 @@ function App() {
 
               <Route element={<ProtectedRoute />}>
                 <Route path="/cart" element={<CartPage />} />
+                <Route path="/wishlist" element={<WishlistPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/orders" element={<MyOrdersPage />} />
               </Route>
@@ -87,6 +91,7 @@ function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </div>
+          </WishlistProvider>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>
