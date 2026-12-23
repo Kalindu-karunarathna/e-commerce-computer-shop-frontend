@@ -1,32 +1,12 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useAuth } from "../context/AuthContext";
 
 export default function UserData() {
-  const [user, setUser] = useState(null);
+  const { user, logout } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
-
-  // Fetch user data
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-
-    if (token != null) {
-      axios
-        .get(import.meta.env.VITE_BACKEND_URL + "/users/", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-        .then((response) => {
-          setUser(response.data);
-        })
-        .catch(() => {
-          setUser(null);
-        });
-    }
-  }, []);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -41,7 +21,8 @@ export default function UserData() {
 
   // Logout function
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    logout();
+    setDropdownOpen(false);
     navigate("/login");
   };
 

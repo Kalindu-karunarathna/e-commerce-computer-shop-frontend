@@ -1,8 +1,10 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
 import UploadFile from "../../utils/mediaUpload";
+import { create as createProduct } from "../../api/products";
+import { getErrorMessage } from "../../api/errors";
+import { useAuth } from "../../context/AuthContext";
 
 
 export default function AdminAddProduct(){
@@ -20,15 +22,12 @@ export default function AdminAddProduct(){
     const [isAvailable,setisAvailable]=useState(false)
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+    const { isAdmin } = useAuth();
 
     async function addProduct(e){
-         e.preventDefault(); 
+        e.preventDefault(); 
 
-        const token = localStorage.getItem("token");
-
-        //later use useEffect to block the normal users see the add product page
-
-        if(token==null){
+        if(!isAdmin){
             toast.error("you must be log in as admin to add products!");
             navigate("/login");
             return
@@ -39,61 +38,39 @@ export default function AdminAddProduct(){
             return
         }
 
-         setLoading(true);
-
-
-         const imagePromises = []
-
-        for(let i=0;i<images.length;i++){
-            const promise = UploadFile(images[i]);
-            imagePromises.push(promise);
-        }
-           
-
-        let imageFiles;
+        setLoading(true);
 
         try {
-            imageFiles = await Promise.all(imagePromises);
-        } catch (err) {
-            toast.error("Error uploading images.. please try again.");
-            console.log(err);
-            setLoading(false);
-            return; // STOP execution
-        }
+            const imageFiles = await Promise.all(
+                images.map((file) => UploadFile(file))
+            );
 
-        console.log(imageFiles); 
+            const altNamesInArray = altNames
+                .split(",")
+                .map((item) => item.trim())
+                .filter((item) => item !== "");
 
-        try{
-            const altNamesInArray = altNames.split(",")
-
-
-            await axios.post(import.meta.env.VITE_BACKEND_URL+"/products/",{
-                productId : productId,
-                name : name,
+            await createProduct({
+                productId : productId.trim(),
+                name : name.trim(),
                 altNames : altNamesInArray,
-                description : description,
+                description : description.trim(),
                 price : Number(price),
                 labelPrice : Number(labelPrice),
                 images : imageFiles,
                 category : category,
-                brand : brand,
-                model : model,
+                brand : brand.trim(),
+                model : model.trim(),
                 stock : Number(stock),
                 isAvailable : isAvailable
-            },{
-                headers : {
-                    Authorization : "Bearer "+token
-                }
-            })
+            });
+
             toast.success("product added successfully!");
             navigate("/admin/products");
-
-        }catch(err){
-            console.log("error in adding product : ")
-            console.log(err);
-            toast.error("error in adding product. please try again!")
-        }finally{
-             setLoading(false);
+        } catch (err) {
+            toast.error(getErrorMessage(err, "Error in adding product. Please try again!"));
+        } finally {
+            setLoading(false);
         }
     }
 
@@ -208,6 +185,7 @@ export default function AdminAddProduct(){
                             </label>
                             <input
                             type="file"
+                            accept="image/jpeg,image/png,image/webp"
                             multiple={true}
                             onChange={(e) => setimages(Array.from(e.target.files))}
                             placeholder="https://example.com/image1.jpg"

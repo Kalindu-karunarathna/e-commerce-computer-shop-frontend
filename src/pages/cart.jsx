@@ -1,15 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { getCart, addToCart } from "../utils/cart";
 import { FiTrash2 } from "react-icons/fi";
 import { Link } from "react-router-dom";
 
 export default function CartPage(){
 
-    const [cart,setCart] = useState([]);
-
-    useEffect(()=>{
-        setCart(getCart());
-    },[]);
+    const [cart,setCart] = useState(() => getCart());
 
     const refreshCart = ()=>{
         setCart(getCart());

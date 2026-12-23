@@ -1,8 +1,14 @@
-export default function Loader(){
+export default function Loader({ fullScreen = true } = {}){
        
     return(
        
-        <div className="fixed inset-0 flex items-center justify-center bg-white z-50">
+        <div
+            className={
+                fullScreen
+                    ? "fixed inset-0 flex items-center justify-center bg-white z-50"
+                    : "w-full py-16 flex items-center justify-center"
+            }
+        >
       <div className="relative">
         
         {/* Spinner Ring */}

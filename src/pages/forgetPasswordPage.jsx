@@ -1,8 +1,14 @@
-import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import Loader from "../components/loader";
 import { useNavigate } from "react-router-dom";
+import { sendOtp as sendOtpApi, validateOtp as validateOtpApi } from "../api/auth";
+import { getErrorMessage } from "../api/errors";
+import {
+    isValidEmail,
+    validateOtp,
+    validatePassword,
+} from "../utils/validators";
 
 export default function ForgetPassword() {
     const [otpSent, setOtpSent] = useState(false);
@@ -14,59 +20,54 @@ export default function ForgetPassword() {
     const navigate = useNavigate();
 
     async function resetPassword() {
+        const otpError = validateOtp(otp);
+        if (otpError) {
+            toast.error(otpError);
+            return;
+        }
+
+        const passwordError = validatePassword(newPassword);
+        if (passwordError) {
+            toast.error(passwordError);
+            return;
+        }
+
         if (newPassword !== confirmPassword) {
             toast.error("Passwords do not match!");
             return;
         }
 
-        if (!otp.trim() || !newPassword || !confirmPassword) {
-            toast.error("Please fill all fields");
-            return;
-        }
-
         setLoading(true);
         try {
-            await axios.post(
-                import.meta.env.VITE_BACKEND_URL + "/users/validate-otp",
-                {
-                    otp: otp.trim(),
-                    newPassword,
-                    email: email.trim(),
-                }
-            );
+            await validateOtpApi({
+                otp: otp.trim(),
+                newPassword,
+                email: email.trim(),
+            });
             toast.success("Password reset successful!");
             navigate("/login");
         } catch (err) {
-            console.log(err);
-            const message = err.response?.data?.message || "Error resetting password.. try again!";
-            toast.error(message);
+            toast.error(getErrorMessage(err, "Error resetting password.. try again!"));
         } finally {
             setLoading(false);
         }
     }
 
     async function sendOtp() {
-
-        if (!email.trim()) {
-        toast.error("Please enter your email");
-        return;
-                }
+        const emailError = isValidEmail(email);
+        if (emailError) {
+            toast.error(emailError);
+            return;
+        }
 
         setLoading(true);        
 
         try {
-            await axios.post(
-                import.meta.env.VITE_BACKEND_URL + "/users/send-otp",
-                {
-                    email:  email.trim() , 
-                }
-            );
-            toast.success("OTP is sent to your email");
+            await sendOtpApi(email.trim());
+            toast.success("If this email is registered, an OTP was sent.");
             setOtpSent(true);
         } catch (err) {
-            console.log(err);
-            const message = err.response?.data?.message || "Error sending OTP.. try again!";
-            toast.error(message);
+            toast.error(getErrorMessage(err, "Error sending OTP.. try again!"));
         } finally {
             setLoading(false);
         }
@@ -109,20 +110,26 @@ export default function ForgetPassword() {
                     <div className="space-y-4">
                         <input
                             type="text"
-                            placeholder="Enter OTP"
+                            value={otp}
+                            placeholder="Enter 6-digit OTP"
                             className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                             onChange={(e) => setOtp(e.target.value)}
                         />
 
-                        <input
-                            type="password"
-                            placeholder="New password"
-                            className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            onChange={(e) => setNewPassword(e.target.value)}
-                        />
+                        <div>
+                            <input
+                                type="password"
+                                value={newPassword}
+                                placeholder="New password"
+                                className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                onChange={(e) => setNewPassword(e.target.value)}
+                            />
+                            <p className="mt-1 text-xs text-gray-500">Must be 8–72 characters.</p>
+                        </div>
 
                         <input
                             type="password"
+                            value={confirmPassword}
                             placeholder="Confirm password"
                             className="w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                             onChange={(e) => setConfirmPassword(e.target.value)}

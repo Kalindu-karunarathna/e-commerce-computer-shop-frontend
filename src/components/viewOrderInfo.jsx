@@ -1,23 +1,17 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import axios from "axios";
+import { updateStatus } from "../api/orders";
+import { getErrorMessage } from "../api/errors";
+import {
+  ORDER_STATUSES,
+  getOrderStatusBadgeClass,
+} from "../constants/orderStatus";
 
-export default function OrdersInfo({ order }) {
+export default function OrdersInfo({ order, onUpdated }) {
 
   const [open, setOpen] = useState(false);
-  const [notes,setNotes] = useState(order.notes);
+  const [notes,setNotes] = useState(order.notes || "");
   const [status,setStatus] = useState(order.status);
-
-  // Helper to get colored badge for status
-  const getStatusColor = (status) => {
-    switch (status.toLowerCase()) {
-      case "pending": return "bg-yellow-100 text-yellow-800";
-      case "shipped": return "bg-blue-100 text-blue-800";
-      case "delivered": return "bg-green-100 text-green-800";
-      case "cancelled": return "bg-red-100 text-red-800";
-      default: return "bg-gray-100 text-gray-800";
-    }
-  }
 
   return (
     <>
@@ -59,12 +53,13 @@ export default function OrdersInfo({ order }) {
                         id="status"
                         value={status} // bind to a state variable
                         onChange={(e) => setStatus(e.target.value)} // update state on change
-                        className={`px-2 py-1 text-xs font-semibold rounded-full focus:outline-none border border-transparent ${getStatusColor(status)}`}
+                        className={`px-2 py-1 text-xs font-semibold rounded-full focus:outline-none border border-transparent ${getOrderStatusBadgeClass(status)}`}
                     >
-                        <option value="pending">Pending</option>
-                        <option value="shipped">Shipped</option>
-                        <option value="delivered">Delivered</option>
-                        <option value="cancelled">Cancelled</option>
+                        {ORDER_STATUSES.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
                     </select>
               </div>
               <p><strong>Name:</strong> {order.name}</p>
@@ -123,20 +118,15 @@ export default function OrdersInfo({ order }) {
                 <button
                     onClick={
                         ()=>{
-                            const token = localStorage.getItem("token");
-
-                            axios.put(import.meta.env.VITE_BACKEND_URL+`/orders/${order.orderId}`,{
-                                status:status,
-                                notes:notes
-                            },{
-                                headers:{
-                                Authorization: "Bearer " + token}
-                            }).then((response)=>{
+                            updateStatus(order.orderId, {
+                                status: status,
+                                notes: notes
+                            }).then(()=>{
                                 toast.success("Order updated successfully!");
                                 setOpen(false);
-                            }).catch(()=>{
-                                toast.error("failed to update order. Please try again!");
-
+                                onUpdated?.();
+                            }).catch((err)=>{
+                                toast.error(getErrorMessage(err, "Failed to update order. Please try again!"));
                             })
                         }
                     }

@@ -1,110 +1,93 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import axios from "axios";
 import UploadFile from "../../utils/mediaUpload";
+import { update as updateProductApi } from "../../api/products";
+import { getErrorMessage } from "../../api/errors";
+import { useAuth } from "../../context/AuthContext";
 
 
 export default function AdminUpdateProduct(){
     const location = useLocation();
-    const [ productId,setproductId] = useState(location.state.productId);
-    const [name,setname] = useState(location.state.name);
-    const [altNames,setaltNames] = useState(location.state.altNames.join(","))
-    const [description,setdescription] = useState(location.state.description)
-    const [price,setprice]=useState(location.state.price)
-    const [labelPrice,setlabelPrice] = useState(location.state.labelPrice)
-    const [images,setimages] = useState([])
-    const [category,setcategory]=useState(location.state.category)
-    const [brand,setbrand]=useState(location.state.brand)
-    const [model,setmodel]=useState(location.state.model)
-    const [stock,setstock]=useState(location.state.stock)
-    const [isAvailable,setisAvailable]=useState(location.state.isAvailable)
-     const [loading, setLoading] = useState(false);
+    const initialProduct = location.state;
+    const [productId] = useState(initialProduct?.productId || "");
+    const [name,setname] = useState(initialProduct?.name || "");
+    const [altNames,setaltNames] = useState(
+        Array.isArray(initialProduct?.altNames) ? initialProduct.altNames.join(",") : ""
+    );
+    const [description,setdescription] = useState(initialProduct?.description || "");
+    const [price,setprice]=useState(initialProduct?.price ?? 0);
+    const [labelPrice,setlabelPrice] = useState(initialProduct?.labelPrice ?? 0);
+    const [images,setimages] = useState([]);
+    const [category,setcategory]=useState(initialProduct?.category || "");
+    const [brand,setbrand]=useState(initialProduct?.brand || "");
+    const [model,setmodel]=useState(initialProduct?.model || "");
+    const [stock,setstock]=useState(initialProduct?.stock ?? 0);
+    const [isAvailable,setisAvailable]=useState(initialProduct?.isAvailable ?? false);
+    const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+    const { isAdmin } = useAuth();
 
-    if(!location.state){
-        window.location.href="/admin/products"
+    useEffect(() => {
+        if (!initialProduct) {
+            navigate("/admin/products", { replace: true });
+        }
+    }, [initialProduct, navigate]);
+
+    if (!initialProduct) {
+        return null;
     }
 
     async function updateProduct(e){
-         e.preventDefault(); 
+        e.preventDefault(); 
 
-        const token = localStorage.getItem("token");
-
-        //later use useEffect to block the normal users see the add product page
-
-        if(token==null){
-            toast.error("you must be log in as admin to add products!");
+        if(!isAdmin){
+            toast.error("you must be log in as admin to update products!");
             navigate("/login");
             return
         }
 
-         if(!productId.trim() || !name.trim() || !description.trim() || price==="" || !category || !brand.trim() || !model.trim()){
+        if(!productId.trim() || !name.trim() || !description.trim() || price==="" || !category || !brand.trim() || !model.trim()){
             toast.error("plese fill all required fields!")
             return
         }
 
         setLoading(true);
-       
-
-        const imagePromises = []
-
-        for(let i=0;i<images.length;i++){
-            const promise = UploadFile(images[i]);
-            imagePromises.push(promise);
-        }
-           
-
-        let imageFiles;
 
         try {
-            imageFiles = await Promise.all(imagePromises);
-        } catch (err) {
-            toast.error("Error uploading images.. please try again.");
-            console.log(err);
-            setLoading(false);
-            return; // STOP execution
-        }
-        
-        
-        if(!imageFiles||imageFiles.length===0){
-            imageFiles=location.state.images;
-        }
- 
-       
+            let imageFiles = await Promise.all(
+                images.map((file) => UploadFile(file))
+            );
 
-        try{
-            const altNamesInArray = altNames.split(",")
-                                        .map(name => name.trim())
-                                        .filter(name => name !== "");
+            if (!imageFiles || imageFiles.length === 0) {
+                imageFiles = initialProduct.images;
+            }
 
+            const altNamesInArray = altNames
+                .split(",")
+                .map((item) => item.trim())
+                .filter((item) => item !== "");
 
-            await axios.put(import.meta.env.VITE_BACKEND_URL+"/products/"+productId,{
+            await updateProductApi(productId, {
                 productId : productId,
-                name : name,
+                name : name.trim(),
                 altNames : altNamesInArray,
-                description : description,
+                description : description.trim(),
                 price : Number(price),
                 labelPrice : Number(labelPrice),
                 images : imageFiles,
                 category : category,
-                brand : brand,
-                model : model,
+                brand : brand.trim(),
+                model : model.trim(),
                 stock : Number(stock),
                 isAvailable : isAvailable
-            },{
-                headers : {
-                    Authorization : "Bearer "+token
-                }
-            })
+            });
+
             toast.success("product updated successfully!");
             navigate("/admin/products");
-
-        }catch(err){
-            console.log("error in updating product : ")
-            console.log(err);
-            toast.error("error in updating product. please try again!")
-        }finally{
+        } catch (err) {
+            toast.error(getErrorMessage(err, "Error in updating product. Please try again!"));
+        } finally {
             setLoading(false);
         }
     }
@@ -220,6 +203,7 @@ export default function AdminUpdateProduct(){
                             </label>
                             <input
                             type="file"
+                            accept="image/jpeg,image/png,image/webp"
                             multiple={true}
                             onChange={(e) => setimages(Array.from(e.target.files))}
                             placeholder="https://example.com/image1.jpg"

@@ -1,21 +1,10 @@
 import { BiShoppingBag } from 'react-icons/bi'
 import { Link } from 'react-router-dom'
 import UserData from './userData'
-import { useState, useEffect } from 'react'
-import axios from 'axios'
+import { useAuth } from '../context/AuthContext'
 
 export default function Header() {
-  const [user, setUser] = useState(null)
-
-  useEffect(() => {
-    const token = localStorage.getItem('token')
-    if (token) {
-      axios.get(import.meta.env.VITE_BACKEND_URL + "/users/", {
-        headers: { Authorization: `Bearer ${token}` }
-      }).then(res => setUser(res.data))
-        .catch(() => setUser(null))
-    }
-  }, [])
+  const { user } = useAuth()
 
   return (
     <header className="w-full h-25 bg-secondary flex items-center">
