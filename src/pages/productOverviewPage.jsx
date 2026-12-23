@@ -1,13 +1,21 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { CgChevronRight } from "react-icons/cg";
 import Loader from "../components/loader";
 import ImageSlider from "../components/imageSlider";
-import { CgChevronRight } from "react-icons/cg";
+import ProductCard from "../components/product-card";
 import { addToCart } from "../utils/cart";
-import { get as getProduct } from "../api/products";
+import { get as getProduct, list as listProducts } from "../api/products";
+import { listCached as listCategoriesCached } from "../api/categories";
 import { getErrorMessage } from "../api/errors";
 import { useAuth } from "../context/AuthContext";
+import {
+  discountPercent,
+  formatPrice,
+  getProductImage,
+} from "../utils/format";
+import { buildCatalogUrl } from "../utils/catalogParams";
 
 function ProductOverviewContent({ productId }) {
   const navigate = useNavigate();
@@ -16,6 +24,8 @@ function ProductOverviewContent({ productId }) {
   const [status, setStatus] = useState("loading"); // loading | error | success
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [categorySlug, setCategorySlug] = useState("");
+  const [relatedProducts, setRelatedProducts] = useState([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,13 +55,77 @@ function ProductOverviewContent({ productId }) {
     };
   }, [productId, retryCount]);
 
+  // Resolve category slug from cached categories and load related products
+  useEffect(() => {
+    if (!product?.category) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+
+    listCategoriesCached({ signal: controller.signal })
+      .then((cats) => {
+        if (!active || !Array.isArray(cats)) {
+          return;
+        }
+        const match = cats.find(
+          (c) =>
+            typeof c.name === "string" &&
+            c.name.toLowerCase() === product.category.toLowerCase()
+        );
+        const slug = match?.slug || "";
+        setCategorySlug(slug);
+
+        if (slug) {
+          return listProducts(
+            {
+              category: slug,
+              exclude: product.productId,
+              limit: 4,
+              sort: "newest",
+            },
+            { signal: controller.signal }
+          ).then((data) => {
+            if (!active) {
+              return;
+            }
+            setRelatedProducts(Array.isArray(data?.items) ? data.items : []);
+          });
+        }
+      })
+      .catch(() => {
+        // Related products & breadcrumb lookup failures must not break the page
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [product]);
+
   const handleRetry = () => {
     setStatus("loading");
     setErrorMessage("");
     setRetryCount((count) => count + 1);
   };
 
+  // TODO(Step 3): server-side stock enforcement
+  const isOutOfStock =
+    product &&
+    (product.inStock === false ||
+      (typeof product.stock === "number" && product.stock <= 0));
+
+  const isLowStock =
+    product &&
+    !isOutOfStock &&
+    typeof product.stock === "number" &&
+    product.stock <= 5;
+
   const handleAddToCart = () => {
+    if (isOutOfStock) {
+      return;
+    }
     if (!isAuthenticated) {
       toast.error(`Please login to add ${product.name} to cart`);
       navigate("/login");
@@ -62,6 +136,9 @@ function ProductOverviewContent({ productId }) {
   };
 
   const handleBuyNow = () => {
+    if (isOutOfStock) {
+      return;
+    }
     if (!isAuthenticated) {
       toast.error(`Please login to buy ${product.name}`);
       navigate("/login");
@@ -76,93 +153,275 @@ function ProductOverviewContent({ productId }) {
           price: product.price,
           labelPrice: product.labelPrice,
           quantity: 1,
-          image: product.images[0],
+          image: getProductImage(product),
         },
       ],
     });
   };
 
+  if (status === "loading") {
+    return <Loader fullScreen={false} />;
+  }
+
+  if (status === "error") {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-16 text-center space-y-4">
+        <h1 className="text-2xl text-red-600 font-medium">
+          {errorMessage || "Error loading product..."}
+        </h1>
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="px-5 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition cursor-pointer"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return null;
+  }
+
+  const discount = discountPercent(product);
+  const savings =
+    discount > 0 && product.labelPrice > product.price
+      ? product.labelPrice - product.price
+      : 0;
+  const specs = Array.isArray(product.specs)
+    ? product.specs.filter((s) => s?.key && s?.value)
+    : [];
+
   return (
-    <>
-      {status === "loading" && <Loader />}
-
-      {status === "error" && (
-        <div className="text-center mt-10 space-y-4">
-          <h1 className="text-2xl text-red-500 font-medium">
-            {errorMessage || "Error loading product..."}
-          </h1>
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition cursor-pointer"
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="text-sm text-gray-600">
+        <ol className="flex flex-wrap items-center gap-1.5">
+          <li>
+            <Link to="/" className="hover:text-purple-700 transition-colors">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">
+            <CgChevronRight className="inline text-gray-400" />
+          </li>
+          <li>
+            <Link
+              to="/products"
+              className="hover:text-purple-700 transition-colors"
+            >
+              Products
+            </Link>
+          </li>
+          {product.category && (
+            <>
+              <li aria-hidden="true">
+                <CgChevronRight className="inline text-gray-400" />
+              </li>
+              <li>
+                {categorySlug ? (
+                  <Link
+                    to={buildCatalogUrl({ category: [categorySlug] })}
+                    className="hover:text-purple-700 transition-colors"
+                  >
+                    {product.category}
+                  </Link>
+                ) : (
+                  <span>{product.category}</span>
+                )}
+              </li>
+            </>
+          )}
+          <li aria-hidden="true">
+            <CgChevronRight className="inline text-gray-400" />
+          </li>
+          <li
+            aria-current="page"
+            className="text-gray-900 font-medium truncate max-w-xs sm:max-w-md"
           >
-            Retry
-          </button>
+            {product.name}
+          </li>
+        </ol>
+      </nav>
+
+      {/* Product Main Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        {/* Left: Image Slider */}
+        <div className="w-full bg-white shadow-md rounded-2xl p-4 sm:p-6">
+          <ImageSlider images={product.images} altPrefix={product.name} />
         </div>
-      )}
 
-      {status === "success" && product && (
-        <div className="w-full h-[calc(100vh-100px)] flex flex-col lg:flex-row gap-8 p-4 lg:p-10 bg-gray-50">
-          {/* Left: Image Slider */}
-          <div className="w-full lg:w-1/2 h-full flex justify-center items-center bg-white shadow-lg rounded-xl p-4">
-            <ImageSlider images={product.images} />
-          </div>
-
-          {/* Right: Product Info */}
-          <div className="w-full lg:w-1/2 h-full flex flex-col gap-6">
-            <h1 className="text-3xl font-semibold text-gray-900">
+        {/* Right: Product Details */}
+        <div className="w-full bg-white shadow-md rounded-2xl p-6 sm:p-8 flex flex-col gap-4">
+          <div className="space-y-1">
+            {(product.brand || product.model) && (
+              <p className="text-sm font-medium text-purple-700">
+                {[product.brand, product.model].filter(Boolean).join(" • ")}
+              </p>
+            )}
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
               {product.name}
             </h1>
-            <h2 className="text-lg text-gray-600">{product.productId}</h2>
-            <h3 className="text-lg text-gray-600 flex items-center">
-              <CgChevronRight />
-              {product.category}
-            </h3>
-            {product.altNames && product.altNames.length > 0 && (
-              <h3 className="text-lg text-gray-600 flex items-center">
-                {product.altNames.join(" | ")}
-              </h3>
-            )}
-
-            <p className="text-md text-justify text-gray-600 h-32 overflow-y-auto">
-              {product.description}
+            <p className="text-sm text-gray-500">
+              Product ID: <span className="font-mono">{product.productId}</span>
             </p>
+          </div>
 
-            {/* Price & Details */}
-            {product.price && (
-              <div className="flex flex-col">
-                {product.labelPrice > product.price && (
-                  <span className="text-gray-400 text-lg line-through decoration-amber-400 decoration-2">
-                    LKR {product.labelPrice.toFixed(2)}
-                  </span>
-                )}
-                <span className="text-2xl font-semibold text-gray-900">
-                  LKR {product.price.toFixed(2)}
+          {product.altNames && product.altNames.length > 0 && (
+            <p className="text-sm text-gray-500">
+              Also known as: {product.altNames.join(" | ")}
+            </p>
+          )}
+
+          {/* Price Block */}
+          <div className="border-y border-gray-200 py-4 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-2xl sm:text-3xl font-bold text-gray-900">
+                {formatPrice(product.price)}
+              </span>
+              {discount > 0 && (
+                <span className="inline-flex items-center rounded-full bg-purple-100 text-purple-800 px-2.5 py-0.5 text-xs font-semibold">
+                  -{discount}%
+                </span>
+              )}
+            </div>
+            {savings > 0 && (
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="text-gray-400 line-through decoration-amber-400 decoration-2">
+                  {formatPrice(product.labelPrice)}
+                </span>
+                <span className="text-green-700 font-medium">
+                  You save {formatPrice(savings)}
                 </span>
               </div>
             )}
+          </div>
 
-            <div className="flex gap-4 mt-10">
-              {/* Add to Cart Button */}
+          {/* Stock Status */}
+          <div>
+            {isOutOfStock ? (
+              <span className="inline-flex items-center rounded-full bg-red-100 text-red-800 px-3 py-1 text-xs font-semibold">
+                Out of stock
+              </span>
+            ) : isLowStock ? (
+              <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-xs font-semibold">
+                Only {product.stock} left
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full bg-green-100 text-green-800 px-3 py-1 text-xs font-semibold">
+                In stock
+              </span>
+            )}
+          </div>
+
+          {/* Description */}
+          {product.description && (
+            <div className="space-y-1.5">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">
+                Description
+              </h2>
+              <p className="text-sm sm:text-base text-gray-700 whitespace-pre-line leading-relaxed">
+                {product.description}
+              </p>
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="pt-2 space-y-2">
+            <div className="flex flex-col sm:flex-row gap-3">
               <button
-                className="flex-1 bg-white text-accent px-6 py-3 rounded-lg text-sm font-medium border border-accent shadow-md hover:bg-accent hover:text-white hover:shadow-lg transition-all duration-200 cursor-pointer"
+                type="button"
+                disabled={isOutOfStock}
                 onClick={handleAddToCart}
+                className="flex-1 bg-white text-accent px-6 py-3 rounded-lg text-sm font-semibold border border-accent shadow-sm hover:bg-accent hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-accent"
               >
                 Add to Cart
               </button>
 
-              {/* Buy Now Button */}
               <button
-                className="flex-1 bg-white text-accent px-6 py-3 rounded-lg text-sm font-medium border border-accent shadow-md hover:bg-accent hover:text-white hover:shadow-lg transition-all duration-200 cursor-pointer"
+                type="button"
+                disabled={isOutOfStock}
                 onClick={handleBuyNow}
+                className="flex-1 bg-purple-600 text-white px-6 py-3 rounded-lg text-sm font-semibold shadow-sm hover:bg-purple-700 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-600"
               >
                 Buy Now
               </button>
             </div>
+            {isOutOfStock && (
+              <p className="text-xs text-red-600">
+                This product is currently out of stock and cannot be added to
+                cart.
+              </p>
+            )}
           </div>
         </div>
+      </div>
+
+      {/* Specifications Table */}
+      {specs.length > 0 && (
+        <section
+          aria-labelledby="specs-heading"
+          className="bg-white rounded-2xl shadow-md overflow-hidden"
+        >
+          <div className="px-6 py-4 border-b border-gray-200">
+            <h2
+              id="specs-heading"
+              className="text-lg sm:text-xl font-bold text-gray-900"
+            >
+              Specifications
+            </h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <tbody>
+                {specs.map((spec, idx) => (
+                  <tr
+                    key={`${spec.key}-${idx}`}
+                    className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                  >
+                    <th
+                      scope="row"
+                      className="px-6 py-3 font-medium text-gray-700 w-1/3 sm:w-1/4 align-top"
+                    >
+                      {spec.key}
+                    </th>
+                    <td className="px-6 py-3 text-gray-800">{spec.value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
-    </>
+
+      {/* Related Products */}
+      {relatedProducts.length > 0 && (
+        <section aria-labelledby="related-heading" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2
+              id="related-heading"
+              className="text-xl sm:text-2xl font-bold text-gray-900"
+            >
+              You may also like
+            </h2>
+            {categorySlug && (
+              <Link
+                to={buildCatalogUrl({ category: [categorySlug] })}
+                className="text-sm font-medium text-purple-700 hover:text-purple-900"
+              >
+                View all
+              </Link>
+            )}
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+            {relatedProducts.map((item) => (
+              <ProductCard key={item.productId} product={item} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 
