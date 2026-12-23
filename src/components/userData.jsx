@@ -38,9 +38,9 @@ export default function UserData() {
               src={user.image}
               referrerPolicy="no-referrer"
               alt="user"
-              className="w-10 h-10 rounded-full border-2 border-accent"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-accent"
             />
-            <span>{user.firstName}</span>
+            <span className="hidden sm:inline">{user.firstName}</span>
           </button>
 
           {dropdownOpen && (
@@ -62,7 +62,7 @@ export default function UserData() {
           )}
         </div>
       ) : (
-        <div className="flex items-center space-x-3 sm:space-x-6 lg:space-x-8 text-sm sm:text-base shrink-0">
+        <div className="flex items-center space-x-2 sm:space-x-4 lg:space-x-6 xl:space-x-8 text-xs sm:text-sm md:text-base">
           <Link to="/login" className="hover:text-purple-700 transition-colors">Login</Link>
           <Link to="/register" className="hover:text-purple-700 transition-colors">Register</Link>
         </div>
