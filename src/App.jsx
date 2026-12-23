@@ -7,6 +7,7 @@ import ConfigError from "./components/ConfigError";
 import ErrorBoundary from "./components/ErrorBoundary";
 import MainLayout from "./components/MainLayout";
 import { AuthProvider } from "./context/AuthContext";
+import { CartProvider } from "./context/CartContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import AdminRoute from "./routes/AdminRoute";
 import HomePage from "./pages/homePage";
@@ -39,7 +40,8 @@ function App() {
   const appContent = (
     <BrowserRouter>
       <AuthProvider>
-        <Toaster position="top-right" />
+        <CartProvider>
+          <Toaster position="top-right" />
 
         <div className="w-full h-screen bg-primary">
           <Routes>
@@ -85,6 +87,7 @@ function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </div>
+        </CartProvider>
       </AuthProvider>
     </BrowserRouter>
   );

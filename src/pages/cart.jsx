@@ -1,20 +1,13 @@
-import { useState } from "react";
-import { getCart, addToCart } from "../utils/cart";
 import { FiTrash2 } from "react-icons/fi";
 import { Link } from "react-router-dom";
+import { useCart } from "../context/CartContext";
 
 export default function CartPage(){
-
-    const [cart,setCart] = useState(() => getCart());
-
-    const refreshCart = ()=>{
-        setCart(getCart());
-    }
+    const { cart: serverCart, setQuantity, remove } = useCart();
+    const cart = serverCart?.items || [];
 
     const getTotal = ()=>{
-        return cart.reduce((total,item)=>{
-            return total + item.price * item.quantity;
-        },0);
+        return serverCart?.summary?.subtotal ?? 0;
     }
 
     return(
@@ -52,8 +45,9 @@ export default function CartPage(){
 
                                     <button
                                     onClick={()=>{
-                                        addToCart(item,-1);
-                                        refreshCart();
+                                        if (item.quantity > 1) {
+                                            setQuantity(item.productId, item.quantity - 1).catch(() => {});
+                                        }
                                     }}
                                     className="w-8 h-8 bg-gray-100 rounded hover:bg-gray-200">
                                         -
@@ -65,8 +59,7 @@ export default function CartPage(){
 
                                     <button
                                     onClick={()=>{
-                                        addToCart(item,1);
-                                        refreshCart();
+                                        setQuantity(item.productId, item.quantity + 1).catch(() => {});
                                     }}
                                     className="w-8 h-8 bg-gray-100 rounded hover:bg-gray-200">
                                         +
@@ -84,8 +77,7 @@ export default function CartPage(){
 
                                 <button
                                 onClick={()=>{
-                                    addToCart(item,-item.quantity);
-                                    refreshCart();
+                                    remove(item.productId).catch(() => {});
                                 }}
                                 className="text-red-500 mt-2 hover:text-red-600">
                                     <FiTrash2/>

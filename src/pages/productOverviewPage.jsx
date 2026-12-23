@@ -5,7 +5,7 @@ import { CgChevronRight } from "react-icons/cg";
 import Loader from "../components/loader";
 import ImageSlider from "../components/imageSlider";
 import ProductCard from "../components/product-card";
-import { addToCart } from "../utils/cart";
+import { useCart } from "../context/CartContext";
 import { get as getProduct, list as listProducts } from "../api/products";
 import { listCached as listCategoriesCached } from "../api/categories";
 import { getErrorMessage } from "../api/errors";
@@ -20,6 +20,7 @@ import { buildCatalogUrl } from "../utils/catalogParams";
 function ProductOverviewContent({ productId }) {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const { add: addToServerCart } = useCart();
   const [product, setProduct] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | error | success
   const [errorMessage, setErrorMessage] = useState("");
@@ -132,7 +133,7 @@ function ProductOverviewContent({ productId }) {
       return;
     }
 
-    addToCart(product, 1);
+    addToServerCart(product, 1).catch(() => {});
   };
 
   const handleBuyNow = () => {

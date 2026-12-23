@@ -4,7 +4,7 @@ import { FiMenu, FiX } from "react-icons/fi";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import UserData from "./userData";
 import { useAuth } from "../context/AuthContext";
-import { getCart } from "../utils/cart";
+import { useCart } from "../context/CartContext";
 import site from "../config/site";
 
 const NAV_LINKS = [
@@ -16,6 +16,7 @@ const NAV_LINKS = [
 
 export default function Header() {
   const { user } = useAuth();
+  const { totalQuantity: cartCount } = useCart();
   const location = useLocation();
   const currentPath = `${location.pathname}${location.search}`;
   const [menuState, setMenuState] = useState({ open: false, path: "" });
@@ -43,13 +44,6 @@ export default function Header() {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [menuOpen]);
-
-  // Re-evaluate cart count on every route change (location dependency keeps it fresh)
-  const cartItems = location ? getCart() : [];
-  const cartCount = cartItems.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 1),
-    0
-  );
 
   const navLinkClass = ({ isActive }) =>
     isActive
