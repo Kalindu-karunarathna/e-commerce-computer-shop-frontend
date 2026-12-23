@@ -15,7 +15,7 @@ const ORDER_STEPS = Object.freeze([
     step: "2",
     title: "Add to cart & checkout",
     description:
-      "Review full specifications, add items to your cart, and submit your shipping details.",
+      "Review full specifications, add items to your cart, and submit your delivery details.",
   },
   {
     step: "3",
