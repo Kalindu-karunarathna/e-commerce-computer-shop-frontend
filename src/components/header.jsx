@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BiShoppingBag } from "react-icons/bi";
 import { FiMenu, FiX } from "react-icons/fi";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -17,7 +17,32 @@ const NAV_LINKS = [
 export default function Header() {
   const { user } = useAuth();
   const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const currentPath = `${location.pathname}${location.search}`;
+  const [menuState, setMenuState] = useState({ open: false, path: "" });
+
+  const menuOpen = menuState.open && menuState.path === currentPath;
+
+  const closeMenu = () => setMenuState({ open: false, path: "" });
+  const toggleMenu = () =>
+    setMenuState((prev) => {
+      const currentlyOpen = prev.open && prev.path === currentPath;
+      return { open: !currentlyOpen, path: currentPath };
+    });
+
+  useEffect(() => {
+    if (!menuOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setMenuState({ open: false, path: "" });
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [menuOpen]);
 
   // Re-evaluate cart count on every route change (location dependency keeps it fresh)
   const cartItems = location ? getCart() : [];
@@ -33,27 +58,27 @@ export default function Header() {
 
   return (
     <header className="w-full bg-secondary border-b border-gray-200 relative z-30">
-      <div className="w-full min-h-20 sm:min-h-25 px-3 sm:px-6 flex items-center justify-between gap-2">
+      <div className="w-full min-h-16 sm:min-h-20 xl:min-h-25 px-2.5 sm:px-6 flex items-center justify-between gap-2">
         <Link
           to="/"
-          onClick={() => setMenuOpen(false)}
-          className="flex items-center gap-2 shrink-0 min-w-0"
+          onClick={closeMenu}
+          className="flex items-center gap-1.5 sm:gap-2 min-w-0"
         >
           <img
             src="/logo.png"
             alt={`${site.name} logo`}
-            className="w-12 h-12 sm:w-20 sm:h-20 lg:w-25 lg:h-25 shrink-0"
+            className="w-8 h-8 sm:w-12 sm:h-12 lg:w-20 lg:h-20 xl:w-25 xl:h-25 shrink-0"
           />
-          <span className="text-3xl sm:text-5xl lg:text-7xl font-normal tracking-tight truncate">
+          <span className="min-w-0 truncate text-lg sm:text-2xl lg:text-5xl xl:text-7xl font-normal tracking-tight">
             {site.name.toUpperCase()}
           </span>
         </Link>
 
         {/* Desktop Nav & Actions */}
-        <div className="flex items-center justify-end gap-4 sm:gap-6 lg:gap-8">
+        <div className="flex items-center justify-end gap-2 sm:gap-4 lg:gap-6 xl:gap-8 shrink-0">
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center space-x-6 lg:space-x-8"
+            className="hidden md:flex items-center space-x-4 lg:space-x-6 xl:space-x-8"
           >
             {NAV_LINKS.map((item) => (
               <NavLink
@@ -88,10 +113,10 @@ export default function Header() {
           {/* Mobile Menu Toggle */}
           <button
             type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
+            onClick={toggleMenu}
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={menuOpen}
-            className="md:hidden p-2 rounded-lg text-gray-800 hover:bg-gray-200 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+            className="md:hidden p-1.5 sm:p-2 rounded-lg text-gray-800 hover:bg-gray-200 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
           >
             {menuOpen ? (
               <FiX className="w-6 h-6" aria-hidden="true" />
@@ -113,7 +138,7 @@ export default function Header() {
               key={item.to}
               to={item.to}
               end={item.end}
-              onClick={() => setMenuOpen(false)}
+              onClick={closeMenu}
               className={({ isActive }) =>
                 `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                   isActive
