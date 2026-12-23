@@ -20,6 +20,7 @@ import CartPage from "./pages/cart";
 import WishlistPage from "./pages/wishlistPage";
 import CheckoutPage from "./pages/checkOutPage";
 import MyOrdersPage from "./pages/myOrdersPage";
+import OrderDetailsPage from "./pages/orderDetailsPage";
 import LoginPage from "./pages/loginPage";
 import RegisterPage from "./pages/registerPage";
 import ForgetPassword from "./pages/forgetPasswordPage";
@@ -60,6 +61,7 @@ function App() {
                 <Route path="/wishlist" element={<WishlistPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/orders" element={<MyOrdersPage />} />
+                <Route path="/orders/:orderId" element={<OrderDetailsPage />} />
               </Route>
             </Route>
 
