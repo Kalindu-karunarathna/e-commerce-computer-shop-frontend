@@ -1,19 +1,46 @@
 import apiClient from "./client";
 
-export async function list(config) {
-  const response = await apiClient.get("/products", config);
+function cleanQueryParams(params = {}) {
+  const cleaned = {};
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === "") {
+      return;
+    }
+    if (typeof value === "boolean") {
+      if (value) {
+        cleaned[key] = "true";
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      const joined = value.filter(Boolean).join(",");
+      if (joined) {
+        cleaned[key] = joined;
+      }
+      return;
+    }
+    cleaned[key] = value;
+  });
+  return cleaned;
+}
+
+export async function list(params = {}, config = {}) {
+  const response = await apiClient.get("/products", {
+    ...config,
+    params: cleanQueryParams(params),
+  });
   return response.data;
 }
 
-export async function search(query, config) {
-  const response = await apiClient.get(
-    `/products/search/${encodeURIComponent(query)}`,
-    config
-  );
+export async function manage(params = {}, config = {}) {
+  const response = await apiClient.get("/products/manage", {
+    ...config,
+    params: cleanQueryParams(params),
+  });
   return response.data;
 }
 
-export async function get(productId, config) {
+export async function get(productId, config = {}) {
   const response = await apiClient.get(
     `/products/${encodeURIComponent(productId)}`,
     config

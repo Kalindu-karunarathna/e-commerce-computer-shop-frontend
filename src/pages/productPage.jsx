@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { FiSearch } from "react-icons/fi"; // 🔍 modern search icon
 import Loader from "../components/loader";
 import ProductCard from "../components/product-card";
-import { list as listProducts, search as searchProducts } from "../api/products";
+import { list as listProducts } from "../api/products";
 import { getErrorMessage } from "../api/errors";
 
 // TODO(Step 2): catalog filters and pagination
@@ -30,11 +30,12 @@ export default function ProductPage() {
         }
 
         const trimmed = query.trim();
-        const data = trimmed
-          ? await searchProducts(trimmed, { signal: controller.signal })
-          : await listProducts({ signal: controller.signal });
+        const data = await listProducts(
+          trimmed ? { q: trimmed } : {},
+          { signal: controller.signal }
+        );
 
-        setProducts(data || []);
+        setProducts(Array.isArray(data) ? data : data?.items || []);
         setError("");
         hasLoadedOnceRef.current = true;
         setLoaded(true);
