@@ -70,3 +70,16 @@ export async function updateStatus(orderId, { status, notes }, config = {}) {
   );
   return response.data;
 }
+
+export async function updatePayment(
+  orderId,
+  { paymentStatus, note },
+  config = {}
+) {
+  const response = await apiClient.put(
+    `/orders/${encodeURIComponent(orderId)}/payment`,
+    { paymentStatus, note },
+    config
+  );
+  return response.data;
+}

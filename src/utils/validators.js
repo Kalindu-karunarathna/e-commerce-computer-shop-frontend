@@ -60,6 +60,17 @@ export function validateAddress(address) {
   return null;
 }
 
+export function validateCity(city) {
+  const trimmed = typeof city === "string" ? city.trim() : "";
+  if (!trimmed) {
+    return "City is required";
+  }
+  if (trimmed.length < 2 || trimmed.length > 60) {
+    return "City must be between 2 and 60 characters";
+  }
+  return null;
+}
+
 export function validateOtp(otp) {
   const trimmed = typeof otp === "string" ? otp.trim() : "";
   if (!trimmed) {
