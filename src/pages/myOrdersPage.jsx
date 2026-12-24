@@ -7,6 +7,7 @@ import {
   ORDER_STATUSES,
   getOrderStatusMeta,
 } from "../constants/orderStatus";
+import { getPaymentStatusMeta } from "../constants/payment";
 import { formatPrice } from "../utils/format";
 import Loader from "../components/loader";
 import Pagination from "../components/catalog/Pagination";
@@ -248,6 +249,7 @@ export default function MyOrdersPage() {
                       <th className="px-6 py-3.5">Order ID</th>
                       <th className="px-6 py-3.5">Date</th>
                       <th className="px-6 py-3.5">Status</th>
+                      <th className="px-6 py-3.5">Payment</th>
                       <th className="px-6 py-3.5">Items</th>
                       <th className="px-6 py-3.5">Total</th>
                       <th className="px-6 py-3.5 text-right">Action</th>
@@ -256,6 +258,7 @@ export default function MyOrdersPage() {
                   <tbody className="divide-y divide-gray-200">
                     {orders.map((order) => {
                       const statusMeta = getOrderStatusMeta(order.status);
+                      const paymentMeta = getPaymentStatusMeta(order);
                       return (
                         <tr
                           key={order.orderId}
@@ -281,19 +284,36 @@ export default function MyOrdersPage() {
                               {statusMeta.label}
                             </span>
                           </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span
+                              className={`inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full ${paymentMeta.badgeClass}`}
+                            >
+                              {paymentMeta.label}
+                            </span>
+                          </td>
                           <td className="px-6 py-4 text-gray-700">
                             {summarizeItems(order.items)}
                           </td>
                           <td className="px-6 py-4 font-semibold whitespace-nowrap">
                             {formatPrice(order.total)}
                           </td>
-                          <td className="px-6 py-4 text-right">
-                            <Link
-                              to={`/orders/${encodeURIComponent(order.orderId)}`}
-                              className="inline-block px-3.5 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition"
-                            >
-                              View
-                            </Link>
+                          <td className="px-6 py-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              {order.canPay && (
+                                <Link
+                                  to={`/orders/${encodeURIComponent(order.orderId)}`}
+                                  className="inline-block px-3 py-1.5 bg-amber-500 text-white text-xs font-semibold rounded-lg hover:bg-amber-600 transition"
+                                >
+                                  Pay now
+                                </Link>
+                              )}
+                              <Link
+                                to={`/orders/${encodeURIComponent(order.orderId)}`}
+                                className="inline-block px-3.5 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition"
+                              >
+                                View
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -306,20 +326,28 @@ export default function MyOrdersPage() {
               <div className="md:hidden divide-y divide-gray-200">
                 {orders.map((order) => {
                   const statusMeta = getOrderStatusMeta(order.status);
+                  const paymentMeta = getPaymentStatusMeta(order);
                   return (
                     <div key={order.orderId} className="p-4 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <Link
                           to={`/orders/${encodeURIComponent(order.orderId)}`}
                           className="font-mono font-semibold text-sm text-purple-700 hover:underline"
                         >
                           {order.orderId}
                         </Link>
-                        <span
-                          className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${statusMeta.badgeClass}`}
-                        >
-                          {statusMeta.label}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${statusMeta.badgeClass}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${paymentMeta.badgeClass}`}
+                          >
+                            {paymentMeta.label}
+                          </span>
+                        </div>
                       </div>
                       <p className="text-xs text-gray-500">
                         {order.date
@@ -329,16 +357,26 @@ export default function MyOrdersPage() {
                       <p className="text-sm text-gray-700">
                         {summarizeItems(order.items)}
                       </p>
-                      <div className="flex items-center justify-between pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <span className="font-bold text-sm text-gray-900">
                           {formatPrice(order.total)}
                         </span>
-                        <Link
-                          to={`/orders/${encodeURIComponent(order.orderId)}`}
-                          className="px-3.5 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition"
-                        >
-                          View
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          {order.canPay && (
+                            <Link
+                              to={`/orders/${encodeURIComponent(order.orderId)}`}
+                              className="px-3 py-1.5 bg-amber-500 text-white text-xs font-semibold rounded-lg hover:bg-amber-600 transition"
+                            >
+                              Pay now
+                            </Link>
+                          )}
+                          <Link
+                            to={`/orders/${encodeURIComponent(order.orderId)}`}
+                            className="px-3.5 py-1.5 bg-purple-600 text-white text-xs font-semibold rounded-lg hover:bg-purple-700 transition"
+                          >
+                            View
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   );
