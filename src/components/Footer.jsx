@@ -123,11 +123,11 @@ export default function Footer() {
             {contactItems.length > 0 ? (
               <ul className="space-y-2 text-sm">
                 {contactItems.map((item) => (
-                  <li key={item.label}>
+                  <li key={item.label} className="break-words">
                     <span className="font-medium text-gray-900">
                       {item.label}:{" "}
                     </span>
-                    <span>{item.value}</span>
+                    <span className="break-all">{item.value}</span>
                   </li>
                 ))}
               </ul>

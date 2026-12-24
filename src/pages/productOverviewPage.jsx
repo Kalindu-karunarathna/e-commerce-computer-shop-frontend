@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CgChevronRight } from "react-icons/cg";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
+import { FiMinus, FiPlus } from "react-icons/fi";
 import Loader from "../components/loader";
 import ImageSlider from "../components/imageSlider";
 import ProductCard from "../components/product-card";
-import { addToCart } from "../utils/cart";
+import { useCart } from "../context/CartContext";
+import { useWishlist } from "../context/WishlistContext";
 import { get as getProduct, list as listProducts } from "../api/products";
 import { listCached as listCategoriesCached } from "../api/categories";
 import { getErrorMessage } from "../api/errors";
@@ -13,19 +16,26 @@ import { useAuth } from "../context/AuthContext";
 import {
   discountPercent,
   formatPrice,
-  getProductImage,
 } from "../utils/format";
 import { buildCatalogUrl } from "../utils/catalogParams";
 
 function ProductOverviewContent({ productId }) {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const { cart, busyIds, add: addToServerCart } = useCart();
+  const {
+    has: isInWishlist,
+    toggle: toggleWishlist,
+    busyIds: wishlistBusyIds,
+  } = useWishlist();
   const [product, setProduct] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | error | success
   const [errorMessage, setErrorMessage] = useState("");
   const [retryCount, setRetryCount] = useState(0);
   const [categorySlug, setCategorySlug] = useState("");
   const [relatedProducts, setRelatedProducts] = useState([]);
+  const [quantity, setQuantity] = useState(1);
+  const buyNowInFlightRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,7 +120,6 @@ function ProductOverviewContent({ productId }) {
     setRetryCount((count) => count + 1);
   };
 
-  // TODO(Step 3): server-side stock enforcement
   const isOutOfStock =
     product &&
     (product.inStock === false ||
@@ -122,7 +131,18 @@ function ProductOverviewContent({ productId }) {
     typeof product.stock === "number" &&
     product.stock <= 5;
 
-  const handleAddToCart = () => {
+  const existingCartItem = product
+    ? cart?.items?.find((item) => item.productId === product.productId)
+    : null;
+  const inCartQty = existingCartItem?.quantity ?? 0;
+  const maxStock =
+    typeof product?.stock === "number" ? Math.max(0, product.stock) : 10;
+  const remainingRoom = Math.max(0, Math.min(maxStock, 100) - inCartQty);
+  const maxAddable = Math.min(10, remainingRoom);
+  const clampedQuantity = maxAddable > 0 ? Math.min(quantity, maxAddable) : 1;
+  const isCartBusy = product ? busyIds.has(product.productId) : false;
+
+  const handleAddToCart = async () => {
     if (isOutOfStock) {
       return;
     }
@@ -131,12 +151,21 @@ function ProductOverviewContent({ productId }) {
       navigate("/login");
       return;
     }
+    if (maxAddable <= 0) {
+      toast.error(`You already have the maximum available quantity in your cart.`);
+      return;
+    }
 
-    addToCart(product, 1);
+    try {
+      await addToServerCart(product, clampedQuantity);
+      setQuantity(1);
+    } catch {
+      // Toast shown by CartContext
+    }
   };
 
-  const handleBuyNow = () => {
-    if (isOutOfStock) {
+  const handleBuyNow = async () => {
+    if (isOutOfStock || isCartBusy || buyNowInFlightRef.current) {
       return;
     }
     if (!isAuthenticated) {
@@ -145,18 +174,27 @@ function ProductOverviewContent({ productId }) {
       return;
     }
 
-    navigate("/checkout", {
-      state: [
-        {
-          productId: product.productId,
-          name: product.name,
-          price: product.price,
-          labelPrice: product.labelPrice,
-          quantity: 1,
-          image: getProductImage(product),
-        },
-      ],
-    });
+    if (maxAddable <= 0) {
+      if (quantity > 1) {
+        toast("You already have the maximum available quantity in your cart.");
+      }
+      navigate("/checkout");
+      return;
+    }
+
+    if (inCartQty === 0 || quantity > 1) {
+      buyNowInFlightRef.current = true;
+      try {
+        await addToServerCart(product, clampedQuantity, { silent: true });
+        setQuantity(1);
+      } catch {
+        return;
+      } finally {
+        buyNowInFlightRef.current = false;
+      }
+    }
+
+    navigate("/checkout");
   };
 
   if (status === "loading") {
@@ -254,18 +292,38 @@ function ProductOverviewContent({ productId }) {
 
         {/* Right: Product Details */}
         <div className="w-full bg-white shadow-md rounded-2xl p-6 sm:p-8 flex flex-col gap-4">
-          <div className="space-y-1">
-            {(product.brand || product.model) && (
-              <p className="text-sm font-medium text-purple-700">
-                {[product.brand, product.model].filter(Boolean).join(" • ")}
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              {(product.brand || product.model) && (
+                <p className="text-sm font-medium text-purple-700">
+                  {[product.brand, product.model].filter(Boolean).join(" • ")}
+                </p>
+              )}
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                {product.name}
+              </h1>
+              <p className="text-sm text-gray-500">
+                Product ID: <span className="font-mono">{product.productId}</span>
               </p>
-            )}
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-              {product.name}
-            </h1>
-            <p className="text-sm text-gray-500">
-              Product ID: <span className="font-mono">{product.productId}</span>
-            </p>
+            </div>
+            <button
+              type="button"
+              disabled={wishlistBusyIds.has(product.productId)}
+              onClick={() => toggleWishlist(product).catch(() => {})}
+              aria-pressed={isInWishlist(product.productId)}
+              aria-label={
+                isInWishlist(product.productId)
+                  ? "Remove from wishlist"
+                  : "Add to wishlist"
+              }
+              className="shrink-0 w-11 h-11 rounded-full border border-gray-200 bg-white shadow-xs flex items-center justify-center text-lg hover:bg-gray-50 transition cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+            >
+              {isInWishlist(product.productId) ? (
+                <FaHeart className="text-red-500" aria-hidden="true" />
+              ) : (
+                <FaRegHeart className="text-gray-600" aria-hidden="true" />
+              )}
+            </button>
           </div>
 
           {product.altNames && product.altNames.length > 0 && (
@@ -328,22 +386,67 @@ function ProductOverviewContent({ productId }) {
           )}
 
           {/* Actions */}
-          <div className="pt-2 space-y-2">
-            <div className="flex flex-col sm:flex-row gap-3">
+          <div className="pt-2 space-y-3">
+            {inCartQty > 0 && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs font-medium text-purple-700"
+              >
+                {inCartQty} in your cart
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Quantity Stepper */}
+              <div className="inline-flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden">
+                <button
+                  type="button"
+                  disabled={isOutOfStock || isCartBusy || clampedQuantity <= 1}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="w-10 h-11 flex items-center justify-center text-gray-700 hover:bg-gray-100 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                >
+                  <FiMinus className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <span
+                  aria-label="Selected quantity"
+                  className="px-4 text-sm font-semibold text-gray-900 min-w-[2.5rem] text-center"
+                >
+                  {clampedQuantity}
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    isOutOfStock ||
+                    isCartBusy ||
+                    maxAddable <= 0 ||
+                    clampedQuantity >= maxAddable
+                  }
+                  onClick={() =>
+                    setQuantity((q) => Math.min(maxAddable, q + 1))
+                  }
+                  aria-label="Increase quantity"
+                  className="w-10 h-11 flex items-center justify-center text-gray-700 hover:bg-gray-100 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                >
+                  <FiPlus className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
               <button
                 type="button"
-                disabled={isOutOfStock}
+                disabled={isOutOfStock || isCartBusy || (isAuthenticated && maxAddable <= 0)}
                 onClick={handleAddToCart}
-                className="flex-1 bg-white text-accent px-6 py-3 rounded-lg text-sm font-semibold border border-accent shadow-sm hover:bg-accent hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-accent"
+                className="flex-1 min-w-[140px] bg-white text-accent px-6 py-3 rounded-lg text-sm font-semibold border border-accent shadow-sm hover:bg-accent hover:text-white transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:text-accent"
               >
-                Add to Cart
+                {isCartBusy ? "Updating..." : "Add to Cart"}
               </button>
 
               <button
                 type="button"
-                disabled={isOutOfStock}
+                disabled={isOutOfStock || isCartBusy}
                 onClick={handleBuyNow}
-                className="flex-1 bg-purple-600 text-white px-6 py-3 rounded-lg text-sm font-semibold shadow-sm hover:bg-purple-700 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-600"
+                className="flex-1 min-w-[140px] bg-purple-600 text-white px-6 py-3 rounded-lg text-sm font-semibold shadow-sm hover:bg-purple-700 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-purple-600"
               >
                 Buy Now
               </button>

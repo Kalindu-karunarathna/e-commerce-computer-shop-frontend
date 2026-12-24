@@ -1,16 +1,27 @@
 import { Link } from "react-router-dom";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
 import {
   discountPercent,
   formatPrice,
   getProductImage,
 } from "../utils/format";
+import { useWishlist } from "../context/WishlistContext";
 
 export default function ProductCard({ product }) {
+  const { has, toggle, busyIds } = useWishlist();
+  const isSaved = has(product.productId);
+  const isWishlistBusy = busyIds.has(product.productId);
   const discount = discountPercent(product);
   const isOutOfStock =
     product.inStock === false ||
     (typeof product.stock === "number" && product.stock <= 0);
   const imageUrl = getProductImage(product);
+
+  const handleToggleWishlist = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggle(product).catch(() => {});
+  };
 
   return (
     <Link
@@ -39,6 +50,21 @@ export default function ProductCard({ product }) {
             Out of stock
           </span>
         )}
+
+        <button
+          type="button"
+          disabled={isWishlistBusy}
+          onClick={handleToggleWishlist}
+          aria-pressed={isSaved}
+          aria-label={isSaved ? "Remove from wishlist" : "Add to wishlist"}
+          className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-white/95 shadow-md flex items-center justify-center text-base hover:scale-105 transition cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+        >
+          {isSaved ? (
+            <FaHeart className="text-red-500" aria-hidden="true" />
+          ) : (
+            <FaRegHeart className="text-gray-600" aria-hidden="true" />
+          )}
+        </button>
       </div>
 
       {/* Product Info */}

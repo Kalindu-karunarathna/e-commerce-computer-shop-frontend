@@ -34,16 +34,6 @@ All environment variables are read and validated once in `src/config/env.js`. Tr
 | `VITE_SUPABASE_URL` | No | `""` | Supabase project URL used lazily for admin product image uploads. |
 | `VITE_SUPABASE_ANON_KEY` | No | `""` | Supabase public anonymous key used lazily for admin product image uploads. |
 
-## Site Configuration (`src/config/site.js` Owner TODOs)
-
-Business details are intentionally left empty in `src/config/site.js` so no placeholder facts are displayed. Empty fields are automatically hidden in the UI. Fill in these owner TODOs before launching:
-
-- `phone` — Store contact phone number
-- `email` — Store contact email address
-- `address` — Store physical address
-- `hours` — Store opening hours
-- `social.facebook`, `social.instagram`, `social.x`, `social.youtube`, `social.linkedin` — Official social profile URLs
-
 ## Scripts
 
 | Command | Description |
@@ -57,18 +47,19 @@ Business details are intentionally left empty in `src/config/site.js` so no plac
 
 ```text
 src/
-├── api/                 # Shared Axios client, interceptors, error helper, and service modules (auth, users, products, categories, brands, orders, contact)
+├── api/                 # Shared Axios client, interceptors, error helpers, and service modules (auth, users, products, categories, brands, cart, wishlist, orders, contact)
 ├── components/
 │   ├── admin/           # Admin-specific components (SpecsEditor)
 │   ├── catalog/         # Catalog UI (FilterPanel, SortSelect, ActiveFilters, Pagination, ProductGridSkeleton)
 │   ├── home/            # Home page sections (HeroSection, CategoryGridSection, ProductShelfSection, WhyShopSection)
+│   ├── orders/          # Order UI (StatusTimeline)
 │   └── ...              # Shared layout/UI (Header, Footer, MainLayout, ErrorBoundary, ConfigError, Loader, ProductCard, ImageSlider, dialogs)
 ├── config/              # Frozen environment config (env.js) and store metadata (site.js)
-├── constants/           # Shared domain constants (orderStatus.js)
-├── context/             # React Context providers (AuthContext.jsx)
+├── constants/           # Shared domain constants (orderStatus.js with forward-only transitions)
+├── context/             # React Context providers (AuthContext, CartContext, WishlistContext)
 ├── pages/               # Public, customer, auth, NotFoundPage, and pages/admin/*
 ├── routes/              # Route guard wrappers (ProtectedRoute.jsx, AdminRoute.jsx)
-└── utils/               # Pure utilities (authStorage.js, cart.js, catalogParams.js, format.js, mediaUpload.js, validators.js)
+└── utils/               # Pure utilities (authStorage.js, cart.js legacy helpers, catalogParams.js, format.js, mediaUpload.js, validators.js)
 ```
 
 ## Routes
@@ -77,16 +68,18 @@ src/
 | --- | --- | --- |
 | `/` | Public | Home page (Hero, Shop by category, Hot deals, New arrivals, Why shop with us) |
 | `/products` | Public | URL-driven product catalog with search, multi-select category/brand filters, price range, toggles, sorting, and pagination |
-| `/overview/:productId` | Public | Product details, breadcrumb, image gallery, stock status, specs table, Add to Cart / Buy Now, and related products |
+| `/overview/:productId` | Public | Product details, breadcrumb, image gallery, stock status, specs table, quantity stepper, wishlist toggle, Add to Cart / Buy Now, and related products |
 | `/about` | Public | About Computech, live category overview, and ordering steps |
 | `/contact` | Public | Contact form with client validation, honeypot field, and 429 handling |
 | `/login` | Public | Email/password and optional Google login |
 | `/register` | Public | New account registration with client-side validation |
 | `/forgot-password` | Public | Two-step OTP password reset flow |
-| `/cart` | Logged-in | Shopping cart (localStorage-backed until Step 3) |
-| `/checkout` | Logged-in | Shipping details validation and order placement |
-| `/orders` | Logged-in | Logged-in user's own order history and detail modal (`GET /orders`) |
-| `/admin` | Admin | Admin order management — all orders (`GET /orders/all`) |
+| `/cart` | Logged-in | Server-side shopping cart with live stock/issue banners, quick-fix actions, and delivery fee summary |
+| `/wishlist` | Logged-in | Server-side wishlist with Move to cart and Remove actions |
+| `/checkout` | Logged-in | Server-cart checkout with delivery details form, server-computed summary, and `409` stock conflict handling |
+| `/orders` | Logged-in | Paginated customer order history with URL status tabs and mobile card layout (`GET /orders`) |
+| `/orders/:orderId` | Logged-in | Order details, status timeline, price breakdown, and pending-order cancellation |
+| `/admin` | Admin | Paginated admin order management with status counts, debounced search, and forward-only status updates (`GET /orders/all`) |
 | `/admin/products` | Admin | Admin product inventory with server-side pagination, filters, and summary chips (`GET /products/manage`) |
 | `/admin/add-products` | Admin | Create product with live category/brand selects, specs editor, and validated image uploads |
 | `/admin/update-product` | Admin | Edit existing product (receives product via router state, preserves inactive category/brand) |
@@ -96,6 +89,13 @@ src/
 | `/admin/messages` | Admin | Contact messages inbox with status tabs/counts, auto-mark-read, status actions, and pagination |
 | `/admin/reviews` | Admin | Reviews management (placeholder for Step 6) |
 | `*` / `/admin/*` | Public / Admin | 404 Not Found page |
+
+## Cart, Wishlist & Orders Behaviour
+
+- **Server-side Cart (`CartContext`)**: Authenticated users load their cart from `GET /api/cart`. Quantities, stock caps, line totals, subtotal, **delivery fee**, and order total are always read from the server response — the frontend never computes authoritative prices or hard-codes a delivery fee (a future enhancement will calculate delivery fees from customer and shop locations).
+- **One-time Legacy Cart Import**: On the first authenticated load, if `localStorage["cart"]` contains valid items from before Step 3, `CartContext` calls `POST /api/cart/merge`, clears the local key on success, and notifies the user (leaving the key intact to retry silently if the merge fails).
+- **Server-side Wishlist (`WishlistContext`)**: Tracks saved `productIds` in a `Set` for instant heart-icon rendering across product cards, product overview, and the header badge, while `/wishlist` loads full product objects via `GET /api/wishlist`.
+- **Orders & Status Lifecycle**: Checkout places orders directly from the server cart (`POST /api/orders`) and redirects to `/orders/:orderId`. Customers can cancel `pending` orders; admins advance orders forward (`pending -> processing -> shipped -> delivered`) or cancel from `pending`/`processing`, restoring stock once.
 
 ## Catalog URL Parameters (`/products`)
 
@@ -117,5 +117,5 @@ All catalog filters live in the URL query string and are sanitized by `src/utils
 1. **Login**: Email/password or Google OAuth calls `src/api/auth.js` and passes the returned JWT to `auth.login(token)` in `AuthContext`.
 2. **Token storage**: `src/utils/authStorage.js` is the single module that reads, writes, and clears the JWT in `localStorage` under `"token"`.
 3. **Request interceptor**: `src/api/client.js` automatically attaches `Authorization: Bearer <token>` to every outgoing API request when a token is present.
-4. **Session hydration & logout**: `AuthProvider` calls `GET /users/` once on mount to load the user; `logout()` clears the token, user state, and local cart.
+4. **Session hydration & logout**: `AuthProvider` calls `GET /users/` once on mount to load the user; `logout()` clears the token, user state, and any legacy local cart key.
 5. **Expiry handling**: Any `401` response on a non-login endpoint while a token exists clears the token, shows one deduplicated session-expired toast, notifies `AuthContext`, and redirects to `/login`.

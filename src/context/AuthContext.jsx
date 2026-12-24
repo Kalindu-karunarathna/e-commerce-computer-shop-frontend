@@ -11,7 +11,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { onUnauthorized } from "../api/client";
 import { getMe } from "../api/users";
 import { clearToken, getToken, setToken } from "../utils/authStorage";
-import { emptyCart } from "../utils/cart";
+import { clearLegacyCart } from "../utils/cart";
 
 const AuthContext = createContext(null);
 
@@ -118,7 +118,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     clearToken();
-    emptyCart();
+    clearLegacyCart();
     setUser(null);
   }, []);
 

@@ -1,64 +1,38 @@
-import toast from "react-hot-toast";
+const LEGACY_CART_KEY = "cart";
 
-// TODO(Step 3): migrate cart and wishlist to server-side storage
-
-export function getCart(){
-    try {
-        const cartString = localStorage.getItem("cart");
-
-        if(cartString==null){
-            localStorage.setItem("cart","[]");
-            return []
-        }
-        else{
-            const cart = JSON.parse(cartString);
-            return Array.isArray(cart) ? cart : [];
-        }
-    } catch {
-        return [];
+export function readLegacyCart() {
+  try {
+    const raw = localStorage.getItem(LEGACY_CART_KEY);
+    if (!raw) {
+      return [];
     }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed
+      .map((item) => ({
+        productId:
+          typeof item?.productId === "string" ? item.productId.trim() : "",
+        quantity: Number(item?.quantity),
+      }))
+      .filter(
+        (item) =>
+          item.productId &&
+          Number.isInteger(item.quantity) &&
+          item.quantity >= 1 &&
+          item.quantity <= 100
+      )
+      .slice(0, 50);
+  } catch {
+    return [];
+  }
 }
 
-export function addToCart(product,quantity){
-    const cart = getCart();
-
-    // check if product is already in class
-
-    const index = cart.findIndex(
-        (item)=>{
-            return item.productId==product.productId;
-        }
-    )
-    if(index==-1){
-        cart.push(
-            {
-                productId : product.productId,
-                name : product.name,
-                price : product.price,
-                labelPrice : product.labelPrice,
-                quantity : quantity,
-                image : product.images[0]
-            }
-        )
-        toast.success(`${product.name} added to cart.`);
-    }
-    else{
-        const newQuantity = cart[index].quantity+quantity;
-
-        if(newQuantity<=0){
-            cart.splice(index,1);
-            toast.success(`${product.name} removed from cart.`)
-        }
-        else{
-            cart[index].quantity=newQuantity;
-            toast.success(`Updated ${product.name} quantity to ${newQuantity}`);
-        }
-    }
-    const cartString=JSON.stringify(cart);
-    localStorage.setItem("cart",cartString);
+export function clearLegacyCart() {
+  try {
+    localStorage.removeItem(LEGACY_CART_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
-
-export function emptyCart(){
-    localStorage.setItem("cart","[]");
-} 
-

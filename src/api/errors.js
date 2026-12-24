@@ -52,3 +52,23 @@ export function getErrorMessage(error, fallback = DEFAULT_FALLBACK) {
 
   return fallback;
 }
+
+export function getFieldErrors(error) {
+  const fieldErrors = {};
+  const list = error?.response?.data?.errors;
+  if (!Array.isArray(list)) {
+    return fieldErrors;
+  }
+  list.forEach((item) => {
+    if (
+      item &&
+      typeof item.field === "string" &&
+      item.field.trim() &&
+      typeof item.message === "string" &&
+      item.message.trim()
+    ) {
+      fieldErrors[item.field.trim()] = item.message.trim();
+    }
+  });
+  return fieldErrors;
+}
