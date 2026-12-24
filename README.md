@@ -47,7 +47,7 @@ All environment variables are read and validated once in `src/config/env.js`. Tr
 
 ```text
 src/
-├── api/                 # Shared Axios client, interceptors, error helpers, and service modules (auth, users, products, categories, brands, cart, wishlist, orders, contact)
+├── api/                 # Shared Axios client, interceptors, error helpers, and service modules (auth, users, products, categories, brands, cart, wishlist, orders, payments, contact)
 ├── components/
 │   ├── admin/           # Admin-specific components (SpecsEditor)
 │   ├── catalog/         # Catalog UI (FilterPanel, SortSelect, ActiveFilters, Pagination, ProductGridSkeleton)
@@ -55,11 +55,11 @@ src/
 │   ├── orders/          # Order UI (StatusTimeline)
 │   └── ...              # Shared layout/UI (Header, Footer, MainLayout, ErrorBoundary, ConfigError, Loader, ProductCard, ImageSlider, dialogs)
 ├── config/              # Frozen environment config (env.js) and store metadata (site.js)
-├── constants/           # Shared domain constants (orderStatus.js with forward-only transitions)
+├── constants/           # Shared domain constants (orderStatus.js, payment.js)
 ├── context/             # React Context providers (AuthContext, CartContext, WishlistContext)
 ├── pages/               # Public, customer, auth, NotFoundPage, and pages/admin/*
 ├── routes/              # Route guard wrappers (ProtectedRoute.jsx, AdminRoute.jsx)
-└── utils/               # Pure utilities (authStorage.js, cart.js legacy helpers, catalogParams.js, format.js, mediaUpload.js, validators.js)
+└── utils/               # Pure utilities (authStorage.js, cart.js legacy helpers, catalogParams.js, format.js, mediaUpload.js, payhereRedirect.js, validators.js)
 ```
 
 ## Routes
@@ -76,10 +76,10 @@ src/
 | `/forgot-password` | Public | Two-step OTP password reset flow |
 | `/cart` | Logged-in | Server-side shopping cart with live stock/issue banners, quick-fix actions, and delivery fee summary |
 | `/wishlist` | Logged-in | Server-side wishlist with Move to cart and Remove actions |
-| `/checkout` | Logged-in | Server-cart checkout with delivery details form, server-computed summary, and `409` stock conflict handling |
-| `/orders` | Logged-in | Paginated customer order history with URL status tabs and mobile card layout (`GET /orders`) |
-| `/orders/:orderId` | Logged-in | Order details, status timeline, price breakdown, and pending-order cancellation |
-| `/admin` | Admin | Paginated admin order management with status counts, debounced search, and forward-only status updates (`GET /orders/all`) |
+| `/checkout` | Logged-in | Server-cart checkout with delivery details (including city), payment method selection (COD / PayHere), server-computed summary, and `409` stock conflict handling |
+| `/orders` | Logged-in | Paginated customer order history with URL status tabs, payment badges, "Pay now" link when eligible, and mobile card layout (`GET /orders`) |
+| `/orders/:orderId` | Logged-in | Order details, status timeline, payment status card, PayHere redirect/retry with countdown, return status polling, and pending-order cancellation |
+| `/admin` | Admin | Paginated admin order management with status counts, payment status filter, Refunds due chip, debounced search, payment log, and manual payment/status updates (`GET /orders/all`) |
 | `/admin/products` | Admin | Admin product inventory with server-side pagination, filters, and summary chips (`GET /products/manage`) |
 | `/admin/add-products` | Admin | Create product with live category/brand selects, specs editor, and validated image uploads |
 | `/admin/update-product` | Admin | Edit existing product (receives product via router state, preserves inactive category/brand) |
@@ -95,7 +95,18 @@ src/
 - **Server-side Cart (`CartContext`)**: Authenticated users load their cart from `GET /api/cart`. Quantities, stock caps, line totals, subtotal, **delivery fee**, and order total are always read from the server response — the frontend never computes authoritative prices or hard-codes a delivery fee (a future enhancement will calculate delivery fees from customer and shop locations).
 - **One-time Legacy Cart Import**: On the first authenticated load, if `localStorage["cart"]` contains valid items from before Step 3, `CartContext` calls `POST /api/cart/merge`, clears the local key on success, and notifies the user (leaving the key intact to retry silently if the merge fails).
 - **Server-side Wishlist (`WishlistContext`)**: Tracks saved `productIds` in a `Set` for instant heart-icon rendering across product cards, product overview, and the header badge, while `/wishlist` loads full product objects via `GET /api/wishlist`.
-- **Orders & Status Lifecycle**: Checkout places orders directly from the server cart (`POST /api/orders`) and redirects to `/orders/:orderId`. Customers can cancel `pending` orders; admins advance orders forward (`pending -> processing -> shipped -> delivered`) or cancel from `pending`/`processing`, restoring stock once.
+- **Orders & Status Lifecycle**: Checkout places orders directly from the server cart (`POST /api/orders`) with `city` and `paymentMethod` (`cod` or `payhere`) and redirects to `/orders/:orderId`. Customers can cancel `pending` orders; admins advance orders forward (`pending -> processing -> shipped -> delivered`) or cancel from `pending`/`processing`, restoring stock once.
+
+## Payments (Cash on Delivery & PayHere Sandbox)
+
+- **Payment Methods**: Checkout queries `GET /api/payments/methods` on mount. Cash on Delivery (`cod`) is always available immediately; PayHere (`payhere`) is enabled only when the backend reports it as enabled (otherwise shown disabled as "Currently unavailable").
+- **PayHere Redirect Flow**: Choosing PayHere places the order (`POST /api/orders`) and navigates to `/orders/:orderId`, which requests signed form parameters from `POST /api/payments/payhere/:orderId/checkout` and submits an HTML `POST` form via `src/utils/payhereRedirect.js`. Only `https://sandbox.payhere.lk/pay/checkout` and `https://www.payhere.lk/pay/checkout` are allowlisted; the merchant secret and hash calculation remain strictly on the backend.
+- **Return & Polling**: Returning from PayHere (`?payment=return`) never assumes payment succeeded from the URL. The order details page polls `GET /api/orders/:orderId` every 3 seconds (up to 10 attempts) until the backend confirms `paymentStatus` from PayHere's server-to-server notification, showing a manual "Refresh status" button on timeout.
+- **Testing PayHere Sandbox Locally**:
+  1. Configure `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET`, and a publicly reachable `PUBLIC_API_URL` (e.g. via ngrok) on the backend so PayHere can reach `POST /api/payments/payhere/notify`.
+  2. Select **Card / online payment (PayHere)** at `/checkout` (the sandbox notice will appear automatically).
+  3. On PayHere Sandbox, use Visa `4916217501611292` (or MasterCard `5307732125531191`) with any cardholder name, CVV, and future expiry date to simulate a successful payment.
+- **Admin Payment Handling**: In `/admin`, filter orders by `paymentStatus` or click the **Refunds due** chip. Inside **View Info**, admins can inspect the `paymentReference`, newest-first `paymentLog`, and record manual **Mark as paid** or **Mark as refunded** updates (`PUT /api/orders/:orderId/payment`) with a required audit note (3–300 characters). Unpaid PayHere orders cannot advance to `processing`, `shipped`, or `delivered` until paid; delivering a COD order records payment as `paid` automatically.
 
 ## Catalog URL Parameters (`/products`)
 
