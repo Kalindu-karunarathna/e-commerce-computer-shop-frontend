@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import { FiAlertTriangle } from "react-icons/fi";
+import { FiAlertTriangle, FiCreditCard, FiInfo, FiTruck } from "react-icons/fi";
 import { create as createOrder } from "../api/orders";
+import { getMethods as getPaymentMethods } from "../api/payments";
 import { getErrorMessage, getFieldErrors } from "../api/errors";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
@@ -10,6 +11,7 @@ import Loader from "../components/loader";
 import { formatPrice } from "../utils/format";
 import {
   validateAddress,
+  validateCity,
   validateName,
   validatePhone,
 } from "../utils/validators";
@@ -42,7 +44,15 @@ export default function CheckoutPage() {
   const [name, setName] = useState(defaultName);
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
   const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("cod");
+  const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(true);
+  const [payhereConfig, setPayhereConfig] = useState({
+    enabled: false,
+    sandbox: false,
+    label: "Card / online payment (PayHere)",
+  });
   const [fieldErrors, setFieldErrors] = useState({});
   const [conflictInfo, setConflictInfo] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,6 +72,37 @@ export default function CheckoutPage() {
       setInitialized(true);
     });
   }, [refresh]);
+
+  // Load available payment methods on mount (abortable)
+  useEffect(() => {
+    const controller = new AbortController();
+    getPaymentMethods({ signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const methods = Array.isArray(data?.methods) ? data.methods : [];
+        const ph = methods.find((m) => m.id === "payhere");
+        setPayhereConfig({
+          enabled: Boolean(ph?.enabled),
+          sandbox: Boolean(ph?.sandbox),
+          label: ph?.label || "Card / online payment (PayHere)",
+        });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setPayhereConfig({
+          enabled: false,
+          sandbox: false,
+          label: "Card / online payment (PayHere)",
+        });
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setPaymentMethodsLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
 
   // Redirect to /cart when cart is empty after initial load (unless a 409 conflict banner is active or an order was just placed)
   useEffect(() => {
@@ -113,8 +154,15 @@ export default function CheckoutPage() {
     const addressErr = validateAddress(address);
     if (addressErr) nextErrors.address = addressErr;
 
+    const cityErr = validateCity(city);
+    if (cityErr) nextErrors.city = cityErr;
+
     if (notes.trim().length > MAX_NOTES_LENGTH) {
       nextErrors.notes = `Notes must be ${MAX_NOTES_LENGTH} characters or fewer`;
+    }
+
+    if (paymentMethod === "payhere" && !payhereConfig.enabled) {
+      nextErrors.paymentMethod = "Online payment is currently unavailable.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -133,6 +181,8 @@ export default function CheckoutPage() {
         name: name.trim(),
         phone: phone.trim(),
         address: address.trim(),
+        city: city.trim(),
+        paymentMethod,
       };
       if (notes.trim()) {
         payload.notes = notes.trim();
@@ -146,7 +196,10 @@ export default function CheckoutPage() {
 
       if (orderId) {
         navigate(`/orders/${encodeURIComponent(orderId)}`, {
-          state: { justPlaced: true },
+          state: {
+            justPlaced: true,
+            startPayment: paymentMethod === "payhere",
+          },
           replace: true,
         });
       } else {
@@ -182,6 +235,10 @@ export default function CheckoutPage() {
       } else {
         if (Object.keys(serverFieldErrors).length > 0) {
           setFieldErrors(serverFieldErrors);
+          if (serverFieldErrors.paymentMethod) {
+            setPaymentMethod("cod");
+            setPayhereConfig((prev) => ({ ...prev, enabled: false }));
+          }
         }
         toast.error(getErrorMessage(error, "Error placing order."));
       }
@@ -415,6 +472,29 @@ export default function CheckoutPage() {
                 </div>
 
                 <div>
+                  <label
+                    htmlFor="checkout-city"
+                    className="block text-sm font-medium text-gray-700 mb-1"
+                  >
+                    City
+                  </label>
+                  <input
+                    id="checkout-city"
+                    type="text"
+                    autoComplete="address-level2"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="e.g. Colombo, Kandy, Galle"
+                    className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  />
+                  {fieldErrors.city && (
+                    <p role="alert" className="mt-1 text-xs text-red-600">
+                      {fieldErrors.city}
+                    </p>
+                  )}
+                </div>
+
+                <div>
                   <div className="flex items-center justify-between mb-1">
                     <label
                       htmlFor="checkout-notes"
@@ -446,7 +526,140 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* TODO(Step 4): payment method selection */}
+              <fieldset className="border-t border-gray-200 pt-4 space-y-3">
+                <legend className="text-lg font-bold text-gray-900">
+                  Payment Method
+                </legend>
+
+                <div className="space-y-2.5">
+                  <label
+                    htmlFor="payment-method-cod"
+                    className={`flex items-start gap-3 rounded-xl border p-3.5 cursor-pointer transition focus-within:ring-2 focus-within:ring-purple-500 ${
+                      paymentMethod === "cod"
+                        ? "border-purple-600 bg-purple-50/50"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <input
+                      id="payment-method-cod"
+                      type="radio"
+                      name="paymentMethod"
+                      value="cod"
+                      checked={paymentMethod === "cod"}
+                      onChange={() => {
+                        setPaymentMethod("cod");
+                        setFieldErrors((prev) => {
+                          if (!prev.paymentMethod) return prev;
+                          const next = { ...prev };
+                          delete next.paymentMethod;
+                          return next;
+                        });
+                      }}
+                      className="mt-1 h-4 w-4 accent-purple-600 focus:outline-none"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                        <FiTruck
+                          className="w-4 h-4 text-purple-600 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Cash on Delivery</span>
+                      </div>
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        Pay with cash when your order arrives
+                      </p>
+                    </div>
+                  </label>
+
+                  {paymentMethodsLoading ? (
+                    <div
+                      aria-busy="true"
+                      aria-label="Loading online payment option"
+                      className="rounded-xl border border-gray-200 p-3.5 animate-pulse space-y-2"
+                    >
+                      <div className="h-4 w-44 bg-gray-200 rounded" />
+                      <div className="h-3 w-56 bg-gray-100 rounded" />
+                    </div>
+                  ) : (
+                    <label
+                      htmlFor="payment-method-payhere"
+                      className={`flex items-start gap-3 rounded-xl border p-3.5 transition focus-within:ring-2 focus-within:ring-purple-500 ${
+                        !payhereConfig.enabled
+                          ? "border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed"
+                          : paymentMethod === "payhere"
+                          ? "border-purple-600 bg-purple-50/50 cursor-pointer"
+                          : "border-gray-200 hover:border-gray-300 cursor-pointer"
+                      }`}
+                    >
+                      <input
+                        id="payment-method-payhere"
+                        type="radio"
+                        name="paymentMethod"
+                        value="payhere"
+                        disabled={!payhereConfig.enabled}
+                        checked={paymentMethod === "payhere"}
+                        onChange={() => {
+                          if (!payhereConfig.enabled) return;
+                          setPaymentMethod("payhere");
+                          setFieldErrors((prev) => {
+                            if (!prev.paymentMethod) return prev;
+                            const next = { ...prev };
+                            delete next.paymentMethod;
+                            return next;
+                          });
+                        }}
+                        className="mt-1 h-4 w-4 accent-purple-600 focus:outline-none disabled:cursor-not-allowed"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-900">
+                          <FiCreditCard
+                            className="w-4 h-4 text-purple-600 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{payhereConfig.label}</span>
+                          {!payhereConfig.enabled && (
+                            <span className="text-xs font-medium text-gray-500">
+                              (Currently unavailable)
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-600 mt-0.5">
+                          {payhereConfig.enabled
+                            ? "You will be redirected to PayHere to pay securely"
+                            : "Currently unavailable"}
+                        </p>
+                      </div>
+                    </label>
+                  )}
+                </div>
+
+                {payhereConfig.sandbox &&
+                  payhereConfig.enabled &&
+                  paymentMethod === "payhere" && (
+                    <div
+                      role="note"
+                      className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1"
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <FiInfo className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Test mode – no real money is charged</span>
+                      </div>
+                      <p>
+                        Use Visa{" "}
+                        <span className="font-mono font-semibold">
+                          4916217501611292
+                        </span>{" "}
+                        with any name, CVV and future expiry.
+                      </p>
+                    </div>
+                  )}
+
+                {fieldErrors.paymentMethod && (
+                  <p role="alert" className="text-xs text-red-600">
+                    {fieldErrors.paymentMethod}
+                  </p>
+                )}
+              </fieldset>
 
               <div className="border-t border-gray-200 pt-4 space-y-2.5">
                 <h3 className="text-lg font-bold text-gray-900">
@@ -485,7 +698,11 @@ export default function CheckoutPage() {
                 disabled={isSubmitting || isEmpty || hasIssues}
                 className="w-full flex justify-center items-center bg-purple-600 text-white px-6 py-3 rounded-xl font-semibold shadow-sm hover:bg-purple-700 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
               >
-                {isSubmitting ? "Placing Order..." : "Order Now"}
+                {isSubmitting
+                  ? "Placing order…"
+                  : paymentMethod === "payhere"
+                  ? "Place order & pay"
+                  : "Place order"}
               </button>
             </form>
           </div>
