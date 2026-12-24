@@ -76,13 +76,17 @@ export default function StatusTimeline({ order, viewer = "customer" }) {
     });
 
     const cancelEntry = historyByStatus.get("cancelled");
+    const rawCancelledBy = String(
+      order.cancelledBy || cancelEntry?.by || ""
+    ).toLowerCase();
     const cancelledByActor = formatActor(
       order.cancelledBy || cancelEntry?.by,
       viewer
     );
     steps.push({
       status: "cancelled",
-      label: "Cancelled",
+      label:
+        rawCancelledBy === "system" ? "Cancelled automatically" : "Cancelled",
       state: "cancelled",
       at: order.cancelledAt || cancelEntry?.at || "",
       by: cancelledByActor,
