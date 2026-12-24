@@ -153,7 +153,7 @@ export function CartProvider({ children }) {
   }, [userKey]);
 
   const add = useCallback(
-    async (product, quantity = 1) => {
+    async (product, quantity = 1, { silent = false } = {}) => {
       if (!userKey || !product?.productId) {
         return null;
       }
@@ -165,7 +165,9 @@ export function CartProvider({ children }) {
         if (seq === seqRef.current) {
           setCartState({ userKey, data, error: "" });
         }
-        toast.success(`${product.name || "Item"} added to cart.`);
+        if (!silent) {
+          toast.success(`${product.name || "Item"} added to cart.`);
+        }
         return data;
       } catch (err) {
         toast.error(getErrorMessage(err, "Could not add item to cart."));

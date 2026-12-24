@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CgChevronRight } from "react-icons/cg";
@@ -35,6 +35,7 @@ function ProductOverviewContent({ productId }) {
   const [categorySlug, setCategorySlug] = useState("");
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [quantity, setQuantity] = useState(1);
+  const buyNowInFlightRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -164,7 +165,7 @@ function ProductOverviewContent({ productId }) {
   };
 
   const handleBuyNow = async () => {
-    if (isOutOfStock) {
+    if (isOutOfStock || isCartBusy || buyNowInFlightRef.current) {
       return;
     }
     if (!isAuthenticated) {
@@ -173,11 +174,23 @@ function ProductOverviewContent({ productId }) {
       return;
     }
 
-    if (inCartQty === 0) {
+    if (maxAddable <= 0) {
+      if (quantity > 1) {
+        toast("You already have the maximum available quantity in your cart.");
+      }
+      navigate("/checkout");
+      return;
+    }
+
+    if (inCartQty === 0 || quantity > 1) {
+      buyNowInFlightRef.current = true;
       try {
-        await addToServerCart(product, 1);
+        await addToServerCart(product, clampedQuantity, { silent: true });
+        setQuantity(1);
       } catch {
         return;
+      } finally {
+        buyNowInFlightRef.current = false;
       }
     }
 
