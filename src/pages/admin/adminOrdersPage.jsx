@@ -8,6 +8,11 @@ import {
   ORDER_STATUSES,
   getOrderStatusMeta,
 } from "../../constants/orderStatus";
+import {
+  PAYMENT_STATUSES,
+  getPaymentMethodLabel,
+  getPaymentStatusMeta,
+} from "../../constants/payment";
 import { formatPrice } from "../../utils/format";
 import Loader from "../../components/loader";
 import OrdersInfo from "../../components/viewOrderInfo";
@@ -19,19 +24,36 @@ const STATUS_TABS = [
   ...ORDER_STATUSES.map((s) => ({ value: s.value, label: s.label })),
 ];
 const VALID_STATUSES = new Set(STATUS_TABS.map((t) => t.value));
+const PAYMENT_STATUS_OPTIONS = [
+  { value: "", label: "All payment statuses" },
+  ...Object.entries(PAYMENT_STATUSES).map(([value, meta]) => ({
+    value,
+    label: meta.label,
+  })),
+];
+const VALID_PAYMENT_STATUSES = new Set(
+  PAYMENT_STATUS_OPTIONS.map((o) => o.value)
+);
 
 function parseAdminOrderParams(searchParams) {
   const rawStatus = (searchParams.get("status") || "").trim().toLowerCase();
   const status = VALID_STATUSES.has(rawStatus) ? rawStatus : "";
+  const rawPaymentStatus = (searchParams.get("paymentStatus") || "")
+    .trim()
+    .toLowerCase();
+  const paymentStatus = VALID_PAYMENT_STATUSES.has(rawPaymentStatus)
+    ? rawPaymentStatus
+    : "";
   const q = (searchParams.get("q") || "").trim();
   const rawPage = Number(searchParams.get("page") || "1");
   const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
-  return { status, q, page };
+  return { status, paymentStatus, q, page };
 }
 
-function serializeAdminOrderParams({ status, q, page }) {
+function serializeAdminOrderParams({ status, paymentStatus, q, page }) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
+  if (paymentStatus) params.set("paymentStatus", paymentStatus);
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   return params;
@@ -57,6 +79,7 @@ export default function AdminOrdersPage() {
     totalPages: 0,
     total: 0,
     counts: null,
+    paymentCounts: null,
   });
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState("");
@@ -69,6 +92,7 @@ export default function AdminOrdersPage() {
       page: state.page,
       limit: PAGE_LIMIT,
       status: state.status || undefined,
+      paymentStatus: state.paymentStatus || undefined,
       q: state.q || undefined,
     }),
     [state]
@@ -137,6 +161,7 @@ export default function AdminOrdersPage() {
           totalPages,
           total,
           counts: data?.counts || null,
+          paymentCounts: data?.paymentCounts || null,
         });
         setError("");
         setHasLoadedOnce(true);
@@ -190,7 +215,9 @@ export default function AdminOrdersPage() {
     return counts[tabValue] ?? 0;
   };
 
-  const hasFilters = Boolean(state.status) || Boolean(state.q);
+  const hasFilters =
+    Boolean(state.status) || Boolean(state.paymentStatus) || Boolean(state.q);
+  const refundDueCount = meta.paymentCounts?.refund_due ?? 0;
 
   return (
     <div className="w-full flex items-start justify-start relative">
@@ -198,25 +225,69 @@ export default function AdminOrdersPage() {
         <div className="bg-white shadow-lg rounded-2xl overflow-hidden max-w-full">
           {/* Header */}
           <div className="px-6 py-4 border-b border-gray-300 flex flex-wrap justify-between items-center gap-3">
-            <h2 className="text-2xl font-bold text-gray-800 my-2">Orders</h2>
-            <div className="relative w-full sm:w-72">
-              <label htmlFor="admin-orders-search" className="sr-only">
-                Search orders
-              </label>
-              <FiSearch
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                id="admin-orders-search"
-                type="search"
-                value={searchInput}
-                onChange={(e) =>
-                  setDraftSearch({ base: state.q, value: e.target.value })
-                }
-                placeholder="Search order ID, email, name, phone..."
-                className="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
-              />
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-2xl font-bold text-gray-800 my-2">Orders</h2>
+              {refundDueCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateParams({
+                      paymentStatus:
+                        state.paymentStatus === "refund_due"
+                          ? ""
+                          : "refund_due",
+                    })
+                  }
+                  aria-pressed={state.paymentStatus === "refund_due"}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+                    state.paymentStatus === "refund_due"
+                      ? "bg-amber-600 text-white border-amber-600"
+                      : "bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200"
+                  }`}
+                >
+                  Refunds due ({refundDueCount})
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              <div>
+                <label htmlFor="admin-orders-payment-filter" className="sr-only">
+                  Filter by payment status
+                </label>
+                <select
+                  id="admin-orders-payment-filter"
+                  value={state.paymentStatus}
+                  onChange={(e) =>
+                    updateParams({ paymentStatus: e.target.value })
+                  }
+                  className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                >
+                  {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value || "all"} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="relative flex-1 sm:flex-none sm:w-72 min-w-[180px]">
+                <label htmlFor="admin-orders-search" className="sr-only">
+                  Search orders
+                </label>
+                <FiSearch
+                  aria-hidden="true"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                />
+                <input
+                  id="admin-orders-search"
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) =>
+                    setDraftSearch({ base: state.q, value: e.target.value })
+                  }
+                  placeholder="Search order ID, email, name, phone..."
+                  className="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                />
+              </div>
             </div>
           </div>
 
@@ -284,6 +355,7 @@ export default function AdminOrdersPage() {
                     <th className="px-4 py-3.5">Customer</th>
                     <th className="px-4 py-3.5">Date</th>
                     <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5">Payment</th>
                     <th className="px-4 py-3.5">Delivery fee</th>
                     <th className="px-4 py-3.5">Total</th>
                     <th className="px-4 py-3.5">Items</th>
@@ -295,7 +367,7 @@ export default function AdminOrdersPage() {
                   {orders.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={8}
+                        colSpan={9}
                         className="px-6 py-10 text-center text-gray-500 space-y-2"
                       >
                         <p className="font-medium">
@@ -320,6 +392,12 @@ export default function AdminOrdersPage() {
                   ) : (
                     orders.map((order, index) => {
                       const statusMeta = getOrderStatusMeta(order.status);
+                      const paymentMeta = getPaymentStatusMeta(order);
+                      const shortMethod =
+                        (order.paymentMethod || "cod").toLowerCase() ===
+                        "payhere"
+                          ? "PayHere"
+                          : "COD";
                       const itemCount = Array.isArray(order.items)
                         ? order.items.reduce(
                             (sum, item) => sum + (Number(item.quantity) || 1),
@@ -354,6 +432,23 @@ export default function AdminOrdersPage() {
                             >
                               {statusMeta.label}
                             </span>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="flex flex-col items-start gap-1">
+                              <span
+                                title={getPaymentMethodLabel(
+                                  order.paymentMethod
+                                )}
+                                className="text-[11px] font-medium text-gray-500"
+                              >
+                                {shortMethod}
+                              </span>
+                              <span
+                                className={`inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full ${paymentMeta.badgeClass}`}
+                              >
+                                {paymentMeta.label}
+                              </span>
+                            </div>
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap text-gray-700">
                             {typeof order.deliveryFee === "number"
